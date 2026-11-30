@@ -1,0 +1,18 @@
+# GitHub Pages metadata for jekyll-seo-tag.
+# This only supplies share-preview metadata (og:description + og:image / large card).
+# It does NOT set a theme or layout, so the default GitHub Pages rendering is unchanged.
+
+description: >-
+  First public threat-intelligence writeup of td-agent (the "TD" Rust Linux RAT) and its
+  td-enc-v1 control protocol: characterization, YARA + Suricata detection, and IOCs across
+  two campaigns (0day-lib, dadian2026).
+
+twitter:
+  card: summary_large_image
+
+# Default social-preview image for every page (the generated card at the repo root).
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: https://its-pickle-rickk.github.io/td-agent/card.png
