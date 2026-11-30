@@ -1,13 +1,20 @@
 # td-agent / td-enc-v1 — Suricata rules.
 #
 # NOTE ON SCOPE: td-agent's control channel normally runs over standard TLS 1.3,
-# where these application-layer tokens are encrypted and NOT visible on the wire.
-# These content matches fire against td-agent's PLAINTEXT tunnel mode (TUNPLAIN /
-# TD_TUNPROTO in {tcp,udp}) and other non-TLS deployments. For the TLS mode, rely
-# on the YARA/host IOCs and a JA3/JA4 fingerprint of the rustls-0.23.44 client.
+# usually behind Cloudflare, where these application-layer tokens are encrypted and
+# NOT visible on the wire. The content matches below fire against:
+#   - td-agent's PLAINTEXT tunnel mode (TUNPLAIN / TD_TUNPROTO in {tcp,udp}) and
+#     other non-TLS deployments (handshake rules), and
+#   - the kit's CLEARTEXT-HTTP loader/telemetry/delivery legs (http rules), which
+#     are visible even when the C2 control channel is TLS.
+# For the TLS control channel, rely on the YARA/host IOCs and a JA3/JA4 fingerprint
+# of the rustls-0.23.44 client.
 #
 # SIDs are in a placeholder range (4200000+) — renumber for your ruleset.
+# sid:4200003 (v1) is RETIRED: it matched the gate token in http.header, but the
+# token actually rides the wsGate URL QUERY, so it never fired. Replaced by 4200004.
 
+# --- Handshake magics (plaintext tunnel mode / non-TLS deployments only) ---
 alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
     flow:established,to_server; content:"ENCSTART"; depth:16; \
     classtype:trojan-activity; sid:4200001; rev:1;)
@@ -16,7 +23,18 @@ alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK)"; \
     flow:established,to_client; content:"ENCOK"; depth:16; \
     classtype:trojan-activity; sid:4200002; rev:1;)
 
-alert http any any -> any any (msg:"td-agent wsGate upgrade carries default gate token"; \
-    flow:established,to_server; content:"ChangeMe_GateToken"; http.header; \
-    content:"wsGate"; http.uri; \
-    classtype:trojan-activity; sid:4200003; rev:1;)
+# --- wsGate upgrade carrying the default gate token (v2 FIX: URL query, not header) ---
+alert http any any -> any any (msg:"td-agent wsGate upgrade with default gate token"; \
+    flow:established,to_server; content:"/wsGate"; http.uri; \
+    content:"token=ChangeMe_GateToken"; http.uri; \
+    classtype:trojan-activity; sid:4200004; rev:1;)
+
+# --- dadian2026 cleartext loader telemetry beacon (raw-IP HTTP) ---
+alert http any any -> any any (msg:"td-agent dadian2026 loader telemetry beacon"; \
+    flow:established,to_server; content:"/d2?h="; http.uri; \
+    content:"&s=c2_"; http.uri; classtype:trojan-activity; sid:4200005; rev:1;)
+
+# --- Tokenised binary pull (reused path-secret in URI; CDN/.xyz legs, not Cloudflare-opaque TLS) ---
+alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path-secret)"; \
+    flow:established,to_server; content:"Q1fc8a9OCb7AsC6f"; http.uri; \
+    content:"/dl/"; http.uri; classtype:trojan-activity; sid:4200006; rev:1;)
