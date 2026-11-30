@@ -309,7 +309,7 @@ alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
 
 alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK)"; \
     flow:established,to_client; content:"ENCOK"; depth:16; \
-    classtype:trojan-activity; sid:4200002; rev:2;)
+    classtype:trojan-activity; sid:4200002; rev:1;)
 
 # ⚠ v2 FIX: the gate token is in the wsGate URL QUERY, not an HTTP header.
 # (v1 sid:4200003 matched http.header and would NOT have fired.)
