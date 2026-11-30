@@ -124,6 +124,10 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 - **Language/build:** Rust, static-PIE ELF, multi-architecture. `rustc 1.97.1`; transport crate fingerprint
   **`rustls-0.23.44`** with the **`oxitls-rustcrypto-provider`** backend; app-crypto crates
   `chacha20poly1305` + `curve25519`.
+- **Architecture coverage:** the loader offers five builds — `arm64`, `armv7`, `armv6`, `x86`, `x86-64` —
+  selected server-side by the `?a=<arch>` download parameter. The characterization in this writeup is of the
+  **x86-64** build (confirmed across both campaigns); the other four are offered by the same delivery URLs but
+  were not individually analyzed.
 - **Launch:** requires the **`--bypass`** flag to enter bot mode; without it the process exits immediately.
   A **`--nosb`** flag (and `TD_NOSB` env) disables the sandbox screen.
 - **Configuration** is supplied via environment (the kit substitutes a build-time `@@TDHOST@@` placeholder):
