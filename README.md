@@ -297,6 +297,8 @@ sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** report
   so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
   `/tmp/.cache_*`.
 
+**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277).
+
 ---
 
 ## Detection
