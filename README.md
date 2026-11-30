@@ -1,7 +1,9 @@
 # td-agent: a novel Rust Linux RAT that hides in plain TLS
 
-*Defensive threat-intelligence writeup. First public documentation of the "td-agent" / "TD" implant
-framework. Description and detection only — no decryptor or exploit code.*
+*Defensive threat-intelligence writeup of the "td-agent" / "TD" implant framework, from honeypot capture
+and static analysis (first published 2026-11-23, when the family was undocumented). Description and detection
+only — no decryptor or exploit code. Since independently corroborated from an exposed operator directory —
+see [Independent corroboration](#independent-corroboration).*
 
 *Updated 2026-11-28 (v2): the kit resurfaced on fresh infrastructure under a new campaign tag
 (`dadian2026`) and is **active at time of writing**. This revision adds the new campaign, corrects two
@@ -219,9 +221,16 @@ The design intent is to present as **alive-but-inert** under analysis — avoidi
 exiting-on-detection while still wasting analyst time. **Note:** td-agent has *no* ptrace/debugger
 anti-analysis — it runs fully under a tracer.
 
-Heavier persistence (init-system hooks, etc.) is **post-registration**: it is not installed until the implant
-completes a live C2 handshake, so a sandbox with no real C2 observes only the lock file and the cached bot
-UUID.
+### Persistence — a crontab watchdog
+
+Persistence is a **crontab watchdog**: an `@reboot` entry plus a periodic cron job that scans
+`/proc/[0-9]*/cmdline` for a running `--bypass` process and relaunches the implant if none is found. The
+strings backing this — `watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass` — are all present in
+the analyzed sample, and the campaign-1 stager installed exactly such a `*/3` cron.
+
+In a short lab detonation with **no** live C2, this heavier persistence was **not yet installed** — only the
+run-lock (`/tmp/.td-agent.lock`) and the cached bot UUID (`/tmp/.dsync_rs.cache`) appeared — indicating the
+watchdog crontab is written **post-registration**, once the implant completes a live C2 handshake.
 
 ---
 
@@ -252,6 +261,41 @@ Behavioural, not vendor attribution. Two concrete indicators:
   default gate token **`ChangeMe_GateToken_9f3K`** (an unchanged placeholder, still default in `dadian2026`).
   Combined with the `TD_PROJ` campaign field — now observed carrying two distinct values (`0day-lib`,
   `dadian2026`) across two infrastructure generations — this is a builder/framework, not a one-off tool.
+
+---
+
+## Independent corroboration
+
+After this writeup's initial publication, **DFIR_Radar** independently documented the same implant from a very
+different vantage point: an **exposed operator working directory** (`130.94.37.220`) that laid the whole
+operation bare. Their findings corroborate the core of this writeup — the Rust implant, the `--bypass` launch
+flag, the Chinese operator strings, `cdn.876553.xyz` compiled in, and the reusable-kit / path-secret model —
+and extend it well past what a single honeypot sensor can see.
+
+This is **genuinely independent**, not the same telemetry seen twice: our sensors never observed
+`130.94.37.220` or the second operator's `147.182.248.124` at all (our capture came from a separate web-RCE
+sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** reporting, not ours:
+
+- **The "factory."** ~85 exploit kits and **443,706 queued targets**, fed by 65 Shodan and 12 FOFA queries,
+  mostly abusing **no-authentication management interfaces** — Node-RED, go2rtc, Flowise, Langflow, Ray,
+  Jupyter, ttyd, the Docker API on 2375, Hadoop YARN, Apache Doris — plus a set tracking fresh edge-product
+  CVEs as they publish. A tracked "hit" is not a live host: of thousands of hits, a much smaller number
+  fetched a stager and fewer still registered.
+- **More campaign tags.** `TD_PROJ` values `dadian1000` and `quanliang2026` — alongside the `0day-lib` and
+  `dadian2026` seen in our own telemetry. **Four** known campaign tags across the two reports, reinforcing the
+  per-deployment-tag kit model documented above.
+- **Honeypot-pool evasion (`fire_gated.sh`).** The operator fires a 150-host sample, waits ~150 s, and asks
+  the panel how many registered — writing off low-conversion pools as "honeypot farms." Worth noting for
+  anyone running a sensor: filtering is done on *pools*, not hosts, so a decoy sitting in an otherwise-real
+  target pool is not skipped.
+- **A second operator** sharing the same compromised hosts, dropping from `147.182.248.124:38181`; each
+  operator re-posted the other's implanted nodes — so finding one set of planted nodes means reading the whole
+  config, because a second intruder may be in it.
+- **More stager variants.** PHP and Windows stagers in addition to the five ELF architectures; the Windows
+  stager drops the implant as `%TEMP%\svchost.exe`.
+- **Additional host artifacts to hunt** (reported by DFIR_Radar; *not all present in the sample we analyzed*,
+  so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
+  `/tmp/.cache_*`.
 
 ---
 
@@ -344,7 +388,8 @@ alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path
   `ag_dbg.log`.
 - A binary named `.td-agent` dropped into any of `/var/tmp`, `/dev/shm`, `$HOME`, `/run/user/<uid>`, `/tmp`,
   invoked with a lone **`--bypass`** argument.
-- A **3-minute cron respawn** entry.
+- A **crontab watchdog** — a periodic cron job (campaign 1 used `*/3`) plus an `@reboot` entry — that scans
+  `/proc/[0-9]*/cmdline` for a `--bypass` process and relaunches the implant if none is running.
 - Unexpected on-host HTTP listener or outbound tunnels from a server process.
 - TLS client fingerprint (JA3/JA4) consistent with `rustls-0.23.44` from a non-browser Linux process.
 - **The beacon is not suppressed in a sandbox** — network monitoring catches td-agent even where its
