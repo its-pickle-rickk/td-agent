@@ -17,6 +17,10 @@
 # Revision 3 fixed the HTTP rules (4200004-4200006): the http.uri buffer keyword now comes
 # before the content it applies to. The earlier form loaded with a "duplicate instance"
 # warning on each rule. Sids 4200007-4200012 are new in revision 3.
+#
+# Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
+# That is a load test only. We have no captured traffic to replay, so none of these rules
+# has been seen to fire.
 
 # --- Campaign domains: DNS queries ---
 alert dns any any -> any any (msg:"td-agent dadian2026 domain lookup (123872.xyz)"; \

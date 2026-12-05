@@ -348,6 +348,9 @@ Revision 3 corrected the order of the buffer keyword in the three older HTTP rul
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
+All 12 rules load in Suricata 7.0.3 with no errors or warnings. That is a load test only: we have no
+captured traffic to replay, so none of these rules has been seen to fire.
+
 > **Note on the handshake rules (4200001/4200002):** on the deployment we observed the whole protocol is
 > inside TLS, so the `ENCSTART1`/`ENCOK1` markers are **not** visible on the wire. These two rules can fire
 > only against the plaintext tunnel mode (`TUNPLAIN`) or a deployment without TLS, neither of which we have
