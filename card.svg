@@ -11,11 +11,11 @@
   <rect x="82" y="262" width="300" height="5" rx="2.5" fill="#e76624"/>
 
   <!-- tagline -->
-  <text x="80" y="336" fill="#e3e3e3" font-size="40" font-weight="600">A novel Rust Linux RAT that hides in plain TLS</text>
+  <text x="80" y="336" fill="#e3e3e3" font-size="40" font-weight="600">A Rust Linux RAT that hides in plain TLS</text>
 
   <!-- description, two lines -->
-  <text x="80" y="398" fill="#9c9c9c" font-size="25">A bespoke encrypted control plane riding standard TLS 1.3 — near-undetected,</text>
-  <text x="80" y="432" fill="#9c9c9c" font-size="25">sprayed from disposable infrastructure, rebuilt campaign after campaign.</text>
+  <text x="80" y="398" fill="#9c9c9c" font-size="25">A remote-access kit whose control channel is ordinary TLS 1.3, delivered</text>
+  <text x="80" y="432" fill="#9c9c9c" font-size="25">from disposable infrastructure and rebuilt for each campaign.</text>
 
   <!-- fact chips -->
   <g font-size="22" font-weight="600">
@@ -26,7 +26,7 @@
     <text x="468" y="516" fill="#d8d8d8" text-anchor="middle">YARA + Suricata</text>
 
     <rect x="610" y="486" width="232" height="48" rx="24" fill="#222" stroke="#3a3a3a" stroke-width="1"/>
-    <text x="726" y="516" fill="#d8d8d8" text-anchor="middle">live &amp; recurring</text>
+    <text x="726" y="516" fill="#d8d8d8" text-anchor="middle">two campaigns</text>
   </g>
 
   <!-- footer repo -->

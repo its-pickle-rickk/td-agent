@@ -152,8 +152,8 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 
 ### `td-enc-v1` — control protocol
 
-- **Transport = standard TLS 1.3** (RFC 8446) via `rustls` + `oxitls-rustcrypto-provider`, typically fronted
-  by **Cloudflare** (the pinned C2 `123872.xyz:443` presents a Let's Encrypt cert `CN=123872.xyz` and
+- **Transport = standard TLS 1.3** (RFC 8446) via `rustls` + `oxitls-rustcrypto-provider`, fronted
+  by **Cloudflare** in the campaign we could check (the C2 `123872.xyz:443` presents a Let's Encrypt cert `CN=123872.xyz` and
   upgrades to WebSocket with `HTTP 101`). TLS record encryption, key schedule, and X25519 key agreement are
   the stock TLS stack.
 
@@ -200,15 +200,24 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 td-agent is a general-purpose access/pivot platform. Its command surface (ASCII tokens routed by an ordered
 dispatcher) includes:
 
-| Command | Function |
-| :--- | :--- |
-| `EXEC` | Execute a command |
-| `SHSTART`/`SHSIZE`/`SHDATA`/`SHEND`/`SHCLOSED` | Interactive PTY shell (`/bin/sh -i`, winsize) |
-| `UPLOAD` / `DELETE` / `LIST` | File write / delete / directory listing |
-| `LISTEN` | Open a listener on the victim |
-| `HTTPD` / `UNHTTPD` | Start / stop an HTTP server on the victim |
-| `TUN` / `UDP` | TCP / UDP tunnelling and relay |
-| `RESULT` / `RECONN` / `BYE` | Result return / reconnect / teardown |
+| Commands | What they do | Basis |
+| :--- | :--- | :--- |
+| `EXEC`, `RESULT` | Run a command and return its output | Supported by code and strings |
+| `SHSTART`/`SHSIZE`/`SHDATA`/`SHEND`/`SHCLOSED` | Interactive terminal session, with window resizing | Supported by code and strings |
+| `TUN`, `UDP` | Tunnel and relay TCP and UDP traffic through the host | Supported by code and strings |
+| `HELLO`, `RECONN`, `BYE` | Register, reconnect and disconnect | Supported by code and strings |
+| `UPLOAD` / `DELETE` / `LIST` | Presumably file write, delete and directory listing | Name only |
+| `LISTEN` | Presumably opens a listener on the host | Name only |
+| `HTTPD` / `UNHTTPD` | Presumably starts and stops a web server on the host | Name only |
+
+"Name only" means the command exists as a keyword in the binary but we did not examine its handler, so the
+description is a reading of the name. We found no command for sending files from the victim back to the
+operator, though a shell and a tunnel make one unnecessary.
+
+**A compromised host may also serve as a node.** Several of the binary's internal log messages (quoted
+under *Provenance & attribution*) describe a listening node that shares one port between control traffic,
+payload downloads and tunnels, and that fetches payloads from an upstream panel. Read together they suggest
+an infected machine can be turned into a relay or staging point for others. We did not observe this.
 
 ### Analysis-environment check (read from code, not observed)
 
@@ -308,7 +317,8 @@ sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** report
   so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
   `/tmp/.cache_*`.
 
-**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277).
+**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277). We hold no
+archived copy of it and have not verified its figures.
 
 ---
 

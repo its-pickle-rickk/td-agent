@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>td-agent: a Rust Linux RAT that hides in plain TLS</title>
+<meta name="description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
+<meta name="author" content="Phoenix A honeypot project">
+<link rel="canonical" href="https://its-pickle-rickk.github.io/td-agent/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Phoenix A honeypot project">
+<meta property="og:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
+<meta property="og:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
+<meta property="og:url" content="https://its-pickle-rickk.github.io/td-agent/">
+<meta property="og:image" content="https://its-pickle-rickk.github.io/td-agent/card.png?v=3">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
+<meta property="article:published_time" content="2026-11-23">
+<meta property="article:modified_time" content="2026-12-05">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
+<meta name="twitter:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
+<meta name="twitter:image" content="https://its-pickle-rickk.github.io/td-agent/card.png?v=3">
+<meta name="twitter:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+:root{
+  --bg:#f6f4ef; --surface:#ffffff; --panel:#f0ece3; --fg:#1b1d23; --muted:#5a6069;
+  --border:#e2ded3; --line:#d7d2c6;
+  --accent:#8b2252;
+  --signal:#c04a22;
+  --ok:#277a53;
+  --code:#24272e; --cm:#8c9099; --st:#277a53; --kw:#8544ad; --hl:#c04a22; --num:#8b2252;
+  --chip:#f5ecf0; --chip-fg:#8b2252;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --disp:"Space Grotesk",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1016; --surface:#161a22; --panel:#10131a; --fg:#e7e4dc; --muted:#99a0ab;
+  --border:#262c37; --line:#2a313d;
+  --accent:#e88aaf; --signal:#ff8a5c; --ok:#79cf9f;
+  --code:#d8dbe2; --cm:#6a7280; --st:#79cf9f; --kw:#c79bf0; --hl:#ff9a6b; --num:#e88aaf;
+  --chip:#2a1a22; --chip-fg:#e88aaf;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1016; --surface:#161a22; --panel:#10131a; --fg:#e7e4dc; --muted:#99a0ab;
+  --border:#262c37; --line:#2a313d;
+  --accent:#e88aaf; --signal:#ff8a5c; --ok:#79cf9f;
+  --code:#d8dbe2; --cm:#6a7280; --st:#79cf9f; --kw:#c79bf0; --hl:#ff9a6b; --num:#e88aaf;
+  --chip:#2a1a22; --chip-fg:#e88aaf;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.6;
+  font-size:16px;-webkit-font-smoothing:antialiased;letter-spacing:-0.004em}
+.gutter{padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;
+  background:var(--surface)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;
+  background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border)}
+.topbar .in{max-width:62rem;margin:0 auto;display:flex;align-items:center;gap:14px;height:52px}
+.mark{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px}
+.mark .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 22%,transparent)}
+.mark b{color:var(--accent)}
+.topbar .sp{flex:1}
+.tlp{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.08em;
+  padding:3px 7px;border:1px solid var(--line);border-radius:5px;color:var(--muted)}
+.tbtn{font:inherit;font-size:13px;cursor:pointer;background:transparent;color:var(--muted);
+  border:1px solid var(--border);border-radius:7px;width:34px;height:30px;display:grid;place-items:center;padding:0}
+.tbtn:hover{color:var(--fg);border-color:var(--line)}
+.tbtn svg{width:16px;height:16px}
+main{max-width:52rem;margin:0 auto;padding-top:34px;padding-bottom:72px}
+section{margin-top:40px}
+.prose p{margin:0 0 14px;max-width:40rem}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--signal);margin:0 0 14px}
+h1{font-family:var(--disp);font-weight:700;font-size:clamp(2.3rem,7vw,3.5rem);line-height:1.02;
+  letter-spacing:-0.03em;margin:0;text-wrap:balance}
+h1 .slash{color:var(--muted);font-weight:500}
+.lede{font-family:var(--disp);font-weight:500;font-size:clamp(1.12rem,2.6vw,1.4rem);line-height:1.4;
+  color:var(--fg);margin:18px 0 0;max-width:34rem;text-wrap:balance;letter-spacing:-0.01em}
+.abstract{margin-top:22px}
+.abstract p{color:var(--muted);max-width:40rem}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.fact{font-family:var(--mono);font-size:12px;font-weight:500;line-height:1.3;
+  background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;min-width:0}
+.fact b{color:var(--accent);font-weight:700}
+.fact .s{color:var(--signal);font-weight:700}
+h2{font-family:var(--disp);font-weight:600;font-size:1.6rem;letter-spacing:-0.02em;line-height:1.1;
+  margin:0 0 4px;text-wrap:balance}
+.kick{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);display:block;margin-bottom:10px}
+h3{font-family:var(--disp);font-weight:600;font-size:1.12rem;letter-spacing:-0.01em;margin:26px 0 8px}
+.rule{height:1px;background:var(--border);border:0;margin:0}
+.code{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow-x:auto;margin:16px 0}
+.code pre{margin:0;padding:15px 16px;min-width:0}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.65;color:var(--code);white-space:pre;letter-spacing:0}
+.code .cap{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);
+  font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--muted);flex-wrap:wrap}
+.code .cap .tag{color:var(--accent)}
+.code .cap .sp{flex:1}
+.cm{color:var(--cm)} .st{color:var(--st)} .kw{color:var(--kw)} .hl{color:var(--hl);font-weight:700} .nm{color:var(--num)}
+code.inl{font-family:var(--mono);font-size:.88em;background:var(--panel);border:1px solid var(--border);
+  padding:1px 5px;border-radius:5px;color:var(--fg);word-break:break-word}
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--border);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:0}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);background:var(--panel)}
+tbody tr:last-child td{border-bottom:0}
+td.m,th.m{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+td .ty{font-family:var(--mono);font-weight:700;color:var(--accent)}
+.lin td:first-child{color:var(--signal);font-family:var(--mono);font-weight:600;white-space:nowrap}
+.call{border:1px solid var(--border);border-left:3px solid var(--signal);background:var(--surface);
+  border-radius:10px;padding:14px 16px;margin:18px 0}
+.call.ok{border-left-color:var(--ok)}
+.call .h{font-family:var(--disp);font-weight:600;font-size:.98rem;margin:0 0 4px}
+.call p{margin:0;color:var(--muted);font-size:14.5px;max-width:42rem}
+.call.ok .h{color:var(--ok)}
+.cp{font:inherit;font-family:var(--mono);font-size:10.5px;font-weight:600;cursor:pointer;
+  background:transparent;border:1px solid var(--line);border-radius:5px;color:var(--muted);padding:2px 7px}
+.cp:hover{color:var(--fg)} .cp.done{color:var(--ok);border-color:var(--ok)}
+.ioc dt{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);margin-top:14px}
+.ioc dd{margin:3px 0 0;font-family:var(--mono);font-size:13px;word-break:break-word}
+.ioc dd .hash{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sins{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.sin{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;
+  background:var(--chip);color:var(--chip-fg);border-radius:6px;padding:5px 10px}
+footer{margin-top:56px;border-top:1px solid var(--border);padding-top:20px;color:var(--muted);font-size:12.5px}
+footer p{margin:0 0 6px;max-width:40rem}
+footer .mono{font-family:var(--mono)}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.load{opacity:0;transform:translateY(8px);animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards}
+@media (prefers-reduced-motion:reduce){.load{animation:none;opacity:1;transform:none}}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (max-width:560px){ main{padding-top:24px} h2{font-size:1.4rem} .code code{font-size:12px} }
+.byline{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin:14px 0 0;letter-spacing:.01em}
+.note{font-size:13.5px;color:var(--muted);max-width:40rem;margin:10px 0 0}
+.sin i{font-style:normal;font-weight:500;opacity:.75}
+.sin.off{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.ev{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  border:1px solid var(--line);border-radius:4px;padding:1px 5px;white-space:nowrap;color:var(--muted);vertical-align:1px}
+.ev.s{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 45%,transparent)}
+.ev.l{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.ev.c{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.lv{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap;
+  background:var(--panel);border:1px solid var(--border);color:var(--muted)}
+.lv.x{color:var(--signal);border-color:color-mix(in srgb,var(--signal) 45%,transparent)}
+.lv.p{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.lv.u{border-style:dashed}
+ul.list,ul.legend{margin:10px 0 16px;padding-left:1.15rem;max-width:42rem}
+ul.list li{margin:0 0 8px}
+ul.legend{list-style:none;padding-left:0;font-size:14px;color:var(--muted)}
+ul.legend li{margin:0 0 7px}
+ul.legend .lv{display:inline-block;min-width:4.6rem;text-align:center;margin-right:8px}
+.ioc dd.sub{font-size:12.5px;color:var(--muted);font-family:var(--body)}
+.ioc.fp{margin:0 0 6px}
+.ioc.fp dt{margin-top:8px}
+td:last-child .ev{display:inline-block;margin:0 2px 2px 0}
+.lin td:last-child{white-space:nowrap}
+.lin td:nth-child(2){min-width:11rem}
+.tl td.m{color:var(--signal);font-weight:600}
+section>h2+.prose,section>h2+ul,section>h2+dl{margin-top:10px}
+
+:root{--accent:#a8480f;--signal:#2a6b96;--chip:#fbeee4;--chip-fg:#a8480f;--num:#a8480f;--hl:#2a6b96}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:#f2935a;--signal:#7fb8e6;--chip:#2c1d12;--chip-fg:#f2935a;--num:#f2935a;--hl:#7fb8e6}}
+:root[data-theme="dark"]{--accent:#f2935a;--signal:#7fb8e6;--chip:#2c1d12;--chip-fg:#f2935a;--num:#f2935a;--hl:#7fb8e6}
+.ev.p{color:var(--kw);border-color:color-mix(in srgb,var(--kw) 45%,transparent)}
+.mono{font-family:var(--mono)}
+h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);margin-left:8px;letter-spacing:0}
+.ioc dd{margin-top:5px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="in gutter">
+    <span class="mark"><span class="dot"></span><span>td<b>-agent</b></span></span>
+    <span class="sp"></span>
+    <span class="tlp">TLP:CLEAR</span>
+    <button class="tbtn" id="themeBtn" aria-label="Toggle light and dark theme" title="Toggle theme"></button>
+  </div>
+</header>
+
+<main class="gutter">
+
+  <div class="load">
+    <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
+    <h1>td<span class="slash">-</span>agent</h1>
+    <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
+    <p class="byline">Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 3 (2026-12-05)</p>
+    <div class="abstract prose">
+      <p>td-agent is a remote-access implant for Linux written in Rust. Our honeypot sensors captured it twice:
+      on 2026-11-15, and again on entirely new infrastructure on 2026-11-28. Both times it came from the same
+      kit, with the same builder placeholder, the same unchanged default access token and a different campaign
+      tag.</p>
+      <p>Its control channel is standard TLS 1.3 to a WebSocket endpoint, behind Cloudflare in the campaign we
+      could check, so there is no home-made transport for a network sensor to recognise. We found no public
+      write-up of it when we first published, but we were not the first to see the file: VirusTotal received
+      it eight days before our capture.</p>
+    </div>
+    <div class="facts">
+      <span class="fact"><b>2</b> campaigns captured</span>
+      <span class="fact"><span class="s">2/74</span> VT on 2026-11-17</span>
+      <span class="fact">Rust &middot; static ELF &middot; 5 architectures</span>
+      <span class="fact">TLS 1.3 &middot; WebSocket</span>
+      <span class="fact">YARA + Suricata</span>
+    </div>
+    <div class="call ok" style="margin-top:26px">
+      <p class="h">Not Fluentd</p>
+      <p><code class="inl">td-agent</code> is also the long-standing package and service name of Treasure
+      Data&rsquo;s Fluentd log collector. A <code class="inl">td-agent</code> service,
+      <code class="inl">/etc/td-agent</code> or <code class="inl">/var/log/td-agent</code> on a server is
+      normally that legitimate software. The implant uses the name for a hidden dotfile,
+      <code class="inl">.td-agent</code>, started with a lone <code class="inl">--bypass</code> argument. We do
+      not know whether the name was chosen as a disguise.</p>
+    </div>
+  </div>
+
+  <hr class="rule" style="margin-top:38px">
+
+  <!-- CAPTURE -->
+  <section>
+    <span class="kick">00 &middot; Capture</span>
+    <h2>What we saw</h2>
+    <div class="prose">
+      <p>Two campaigns, thirteen days apart, with nothing shared between them except the kit itself.
+      <span class="ev s">sensor</span></p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th></th><th>Campaign 1 &middot; <span class="mono">0day-lib</span></th><th>Campaign 2 &middot; <span class="mono">dadian2026</span></th></tr></thead>
+        <tbody>
+          <tr><td class="m">When</td><td>2026-11-15, 07:33&ndash;10:58 UTC</td><td>2026-11-28, 16:07 UTC</td></tr>
+          <tr><td class="m">Source</td><td><code class="inl">202.160.70.69</code></td><td><code class="inl">211.167.49.80</code></td></tr>
+          <tr><td class="m">Way in</td><td>Apache path-traversal requests (the CVE-2021-41773 family) carrying a shell command</td><td>A container-create request to an exposed Docker API</td></tr>
+          <tr><td class="m">First stage</td><td>A shell stager from a rented server</td><td>A shell loader from a raw IP address</td></tr>
+          <tr><td class="m">Implant from</td><td>A domain behind Cloudflare, which was also the C2</td><td>Three fallbacks: raw IP, a domain behind Cloudflare, a Cloudflare R2 bucket</td></tr>
+          <tr><td class="m">Status</td><td>Dead by 2026-11-23</td><td>Live when last checked, 2026-11-28</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>The first campaign&rsquo;s stager called itself a &ldquo;library 0day campaign stager&rdquo; in a
+      comment. What actually reached our sensors was a 2021 Apache bug.</p>
+      <p>The second campaign was recognised on sight because one string survived the move to new
+      infrastructure: a path component used in both the download address and the C2 endpoint. The same string
+      is compiled into both implant builds. It ties these two campaigns together, though we cannot tell
+      whether it identifies this operator or is a kit default nobody changed.</p>
+    </div>
+    <div class="call ok">
+      <p class="h">How to read this report</p>
+      <p>Each claim rests on one of four kinds of evidence, and we say which.
+      <span class="ev s">sensor</span> means seen on the honeypot.
+      <span class="ev l">lab</span> means seen when running the sample in an isolated VM against a simulated
+      internet. <span class="ev p">probe</span> means seen when we connected to the operator&rsquo;s live
+      server from a disposable host. <span class="ev c">code</span> means read from the binary and its
+      strings, and not exercised by us.</p>
+    </div>
+  </section>
+
+  <!-- IMPLANT -->
+  <section>
+    <span class="kick">01 &middot; The implant</span>
+    <h2>A Rust binary configured by its loader</h2>
+    <ul class="list">
+      <li><strong>Build.</strong> Rust, statically linked ELF. The loaders offer five builds (arm64, armv7, armv6, x86, x86-64). We analysed the x86-64 build from each campaign; the other four were not examined. <span class="ev c">code</span></li>
+      <li><strong>Launch.</strong> It runs only when started with <code class="inl">--bypass</code>. Without that argument it exits at once. <span class="ev l">lab</span></li>
+      <li><strong>Configuration.</strong> The loader sets a group of <code class="inl">TD_*</code> environment variables: server, ports, transport, a campaign tag (<code class="inl">TD_PROJ</code>) and others. The kit fills in a build-time placeholder, <code class="inl">@@TDHOST@@</code>, which is still visible in the binary. <span class="ev c">code</span></li>
+      <li><strong>On the host.</strong> A run lock at <code class="inl">/tmp/.td-agent.lock</code> and a cached bot ID at <code class="inl">/tmp/.dsync_rs.cache</code>. Both appeared in the lab run. <span class="ev l">lab</span></li>
+      <li><strong>Same kit, rebuilt.</strong> The second campaign&rsquo;s build matches the first in its strings apart from configuration: same compiler version, same libraries, same commands, same default token. It is about 154&nbsp;KB larger, as a recompile would be. <span class="ev c">code</span></li>
+    </ul>
+  </section>
+
+  <!-- PROTOCOL -->
+  <section>
+    <span class="kick">02 &middot; Control channel</span>
+    <h2>Standard TLS outside, its own protocol inside</h2>
+    <div class="prose">
+      <p>The implant connects with TLS 1.3 using the <code class="inl">rustls</code> library and upgrades to a
+      WebSocket. In the second campaign the server sat behind Cloudflare with an ordinary public certificate.
+      Nothing about the transport is unusual, which is the point. <span class="ev p">probe</span></p>
+    </div>
+    <ul class="list">
+      <li><strong>An access gate.</strong> The WebSocket address carries a token in its query string. A missing or wrong token is refused; the kit&rsquo;s default token, <code class="inl">ChangeMe_GateToken_9f3K</code>, was accepted by the live server, so the operator never changed it. <span class="ev p">probe</span></li>
+      <li><strong>A framed protocol called <code class="inl">td-enc-v1</code>.</strong> Length-prefixed frames, an opening exchange marked <code class="inl">ENCSTART1</code> and <code class="inl">ENCOK1</code>, and commands that are plain ASCII keywords. <span class="ev c">code</span></li>
+      <li><strong>Four transports.</strong> TLS, WebSocket, plain TCP and UDP are selectable, along with a plaintext tunnel mode. We saw only the WebSocket-over-TLS form in use. <span class="ev c">code</span></li>
+    </ul>
+    <div class="call">
+      <p class="h">What we do not know: how its encryption is keyed</p>
+      <p>The binary&rsquo;s error messages and libraries show that frames can be encrypted and authenticated
+      inside TLS. An earlier revision of this report said the key comes from the TLS session and concluded
+      that a sensor could not join the protocol. We have withdrawn that. No code path supports it, and it
+      could not work as described: a proxy that terminates TLS gives the implant and the real server two
+      different sessions, and the plain TCP and UDP transports have no TLS session at all. When we sent the
+      opening message to the live server it closed the connection without replying, and we do not know
+      why.</p>
+    </div>
+  </section>
+
+  <!-- CAPABILITIES -->
+  <section>
+    <span class="kick">03 &middot; Capabilities</span>
+    <h2>An access and pivoting tool</h2>
+    <div class="prose">
+      <p>td-agent is built for hands-on access, not for mining or denial of service. Its commands are ASCII
+      keywords. For some we found supporting code and strings; others we know only by name, and we mark
+      them so. <span class="ev c">code</span></p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Commands</th><th>What they do</th><th>Basis</th></tr></thead>
+        <tbody>
+          <tr><td class="m">EXEC &middot; RESULT</td><td>Run a command and return its output</td><td><span class="lv p">supported</span></td></tr>
+          <tr><td class="m">SHSTART &middot; SHDATA &middot; SHSIZE &middot; SHEND</td><td>Interactive terminal session, with window resizing</td><td><span class="lv p">supported</span></td></tr>
+          <tr><td class="m">TUN &middot; UDP</td><td>Tunnel and relay TCP and UDP traffic through the host</td><td><span class="lv p">supported</span></td></tr>
+          <tr><td class="m">HELLO &middot; RECONN &middot; BYE</td><td>Register, reconnect and disconnect</td><td><span class="lv p">supported</span></td></tr>
+          <tr><td class="m">UPLOAD &middot; DELETE &middot; LIST</td><td>Presumably file write, delete and directory listing</td><td><span class="lv">name only</span></td></tr>
+          <tr><td class="m">LISTEN</td><td>Presumably opens a listener on the host</td><td><span class="lv">name only</span></td></tr>
+          <tr><td class="m">HTTPD &middot; UNHTTPD</td><td>Presumably starts and stops a web server on the host</td><td><span class="lv">name only</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>We found no command for sending files from the victim back to the operator, though a shell and a
+      tunnel make one unnecessary.</p>
+      <p><strong>A compromised host may also serve as a node.</strong> Several of the binary&rsquo;s internal
+      log messages describe a listening node that shares one port between control traffic, payload downloads
+      and tunnels, and that fetches payloads from an upstream panel. Read together they suggest an infected
+      machine can be turned into a relay or staging point for others. We did not observe this.</p>
+    </div>
+  </section>
+
+  <!-- PERSISTENCE AND ANALYSIS CHECK -->
+  <section>
+    <span class="kick">04 &middot; Staying put</span>
+    <h2>Persistence, and a check we never saw fire</h2>
+    <ul class="list">
+      <li><strong>Observed: the stager&rsquo;s cron job.</strong> The first campaign&rsquo;s stager installed a cron entry that runs every three minutes, looks for a process with a <code class="inl">--bypass</code> argument, and restarts the hidden binary if none is running. It replaces the whole crontab instead of adding to it, so existing entries vanish. <span class="ev s">sensor</span></li>
+      <li><strong>Not observed: the implant&rsquo;s own watchdog.</strong> Strings in the binary point to one, including an <code class="inl">@reboot</code> entry, but a 20-second lab run installed nothing beyond the lock file and bot ID. <span class="ev c">code</span> <span class="ev l">lab</span></li>
+      <li><strong>An analysis-environment check, read from code only.</strong> The binary holds a list of words (<code class="inl">sandbox</code>, <code class="inl">malware</code>, <code class="inl">cuckoo</code>, <code class="inl">virus</code>, <code class="inl">sample</code>, <code class="inl">analys</code>), and the code suggests that on a match it stalls instead of exiting, so a sandbox would see a live but idle process. No lab run got far enough to show this, and we do not know what the words are compared against. <span class="ev c">code</span></li>
+      <li><strong>It connects first.</strong> In the lab the implant tried to reach its server regardless of how the machine was named, so network monitoring sees it even where a sandbox is suspected. <span class="ev l">lab</span></li>
+    </ul>
+    <p class="note">Withdrawn from earlier revisions: that the analysis check is container-based (the file paths
+    that suggested it are ones the Rust standard library reads to count CPUs), and that the implant writes its
+    crontab only after registering with a server.</p>
+  </section>
+
+  <!-- PROVENANCE -->
+  <section>
+    <span class="kick">05 &middot; Provenance</span>
+    <h2>A kit, written by a Chinese speaker</h2>
+    <ul class="list">
+      <li><strong>The developer&rsquo;s working language is Chinese.</strong> The implant&rsquo;s internal status, error and log messages are in Chinese. That describes whoever wrote the kit, not necessarily whoever runs it. <span class="ev c">code</span></li>
+      <li><strong>The campaign tags read as pinyin.</strong> <code class="inl">dadian</code> matches 打点, security slang for gaining an initial foothold, and a third-party tag <code class="inl">quanliang</code> matches 全量, &ldquo;full volume&rdquo;. This is our reading of the tags, not something the samples state.</li>
+      <li><strong>It is a kit.</strong> A builder placeholder left in the binary, a default token nobody changed, and a campaign field that has carried two values across two sets of infrastructure. An unchanged default tells us the operator was careless or did not need to care. It does not tell us the author runs the campaigns.</li>
+    </ul>
+    <div class="call ok">
+      <p class="h">Independent reporting</p>
+      <p>After our first publication, <a href="https://x.com/DFIR_Radar/status/2123748862976549277">DFIR_Radar</a>
+      described the same implant from a different vantage point: an exposed operator working directory. Their
+      account matches ours on the Rust implant, the <code class="inl">--bypass</code> flag, the Chinese strings
+      and the kit model, and goes further: two more campaign tags, Windows and PHP stagers, a second operator
+      on the same hosts, and a large queue of targets built from internet-scan searches. Those findings are
+      theirs. We hold no archived copy and have not verified their figures.</p>
+    </div>
+  </section>
+
+  <!-- DETECTION -->
+  <section>
+    <span class="kick">06 &middot; Detection</span>
+    <h2>Signatures</h2>
+    <div class="prose">
+      <p>Because the control channel is standard TLS behind a large CDN, there is little to match inside the
+      traffic. The useful signals are the campaign domains, the kit&rsquo;s cleartext loader requests, the
+      binary itself and what it leaves on the host.</p>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>File</th><th>What it covers</th><th>Tested</th></tr></thead>
+        <tbody>
+          <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The Linux implant, by protocol markers, kit defaults and file names; plus a hunt rule for the reused path string</td><td>Compiles cleanly; matches the x86-64 implants from both campaigns and not the loader scripts</td></tr>
+          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. Load test only: we have no captured traffic to replay</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>On the host</h3>
+    <ul class="list">
+      <li>A hidden file named <code class="inl">.td-agent</code> in <code class="inl">/var/tmp</code>, <code class="inl">/dev/shm</code>, <code class="inl">/tmp</code>, a home directory or <code class="inl">/run/user/&lt;uid&gt;</code>, running with a lone <code class="inl">--bypass</code> argument.</li>
+      <li><code class="inl">/tmp/.td-agent.lock</code> and <code class="inl">/tmp/.dsync_rs.cache</code>.</li>
+      <li>A cron entry every three minutes that restarts a hidden binary, in a crontab whose earlier entries have disappeared.</li>
+      <li>A non-browser Linux process holding a long-lived TLS WebSocket connection to a recently registered domain.</li>
+      <li><strong>Do not alert on the name alone.</strong> A <code class="inl">td-agent</code> service and <code class="inl">/etc/td-agent</code> belong to the legitimate Fluentd package.</li>
+    </ul>
+    <p class="note">We have no capture of the implant&rsquo;s TLS handshake, so we publish no JA3 or JA4 value.
+    The YARA rule covers Linux builds only.</p>
+  </section>
+
+  <!-- IOCs -->
+  <section>
+    <span class="kick">07 &middot; Indicators</span>
+    <h2>Indicators of compromise</h2>
+
+    <h3>Campaign 2 &middot; dadian2026 <span class="when">live when last checked, 2026-11-28</span></h3>
+    <dl class="ioc">
+      <dt>Implant (x86-64) SHA-256</dt>
+      <dd><span class="hash"><span id="h1">d417b32fa0969341f3896d58b986034a23d87ddac078f3fe486817a0b695565b</span> <button class="cp" data-copy="h1">copy</button></span></dd>
+      <dt>Loader SHA-256</dt>
+      <dd><span class="hash"><span id="h2">df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352</span> <button class="cp" data-copy="h2">copy</button></span></dd>
+      <dt>Reached our sensor from</dt>
+      <dd>211.167.49.80 &middot; Docker API container-create &middot; 2026-11-28 16:07 UTC</dd>
+      <dt>Control server</dt>
+      <dd>123872.xyz:443 &middot; WebSocket path <code class="inl">/Q1fc8a9OCb7AsC6f/wsGate</code></dd>
+      <dt>Delivery</dt>
+      <dd>http://149.104.111.71/stg6.sh (loader)</dd>
+      <dd>http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}</dd>
+      <dd>https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=&lt;arch&gt;</dd>
+      <dd>https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux-{arch}</dd>
+      <dt>Loader beacon (cleartext)</dt>
+      <dd>http://149.104.111.71/d2?h=&lt;hostname&gt;&amp;m=&lt;arch&gt;&amp;s=c2_&lt;httpcode&gt;</dd>
+      <dt>Campaign tag</dt>
+      <dd>TD_PROJ=dadian2026</dd>
+    </dl>
+
+    <h3>Campaign 1 &middot; 0day-lib <span class="when">dead since 2026-11-23</span></h3>
+    <dl class="ioc">
+      <dt>Implant SHA-256</dt>
+      <dd><span class="hash"><span id="h3">babd64048ff87611dfa55af74a882d62e4d6eb42e51fc0de495b74226bc90845</span> <button class="cp" data-copy="h3">copy</button></span></dd>
+      <dt>Stager SHA-256</dt>
+      <dd><span class="hash"><span id="h4">49fad589b95e8ed3f9c2816691ceb2906a4fb91ebbd51584ce5ecc124f4c9abc</span> <button class="cp" data-copy="h4">copy</button></span></dd>
+      <dt>Reached our sensors from</dt>
+      <dd>202.160.70.69 &middot; Apache path-traversal requests &middot; 2026-11-15 07:33&ndash;10:58 UTC</dd>
+      <dt>Stager</dt>
+      <dd>http://188.165.53.219:8080/stager_lib.sh</dd>
+      <dt>Delivery and control server</dt>
+      <dd>cdn.876553.xyz, port 443</dd>
+      <dd>https://cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/7e86f0a7-1f6f-4568-ace9-5569b17bb75d?a=&lt;arch&gt;</dd>
+      <dt>Campaign tag</dt>
+      <dd>TD_PROJ=0day-lib</dd>
+    </dl>
+
+    <h3>Across campaigns</h3>
+    <dl class="ioc">
+      <dt>Reused path string (delivery and C2)</dt>
+      <dd>Q1fc8a9OCb7AsC6f</dd>
+      <dt>Kit defaults</dt>
+      <dd>ChangeMe_GateToken_9f3K &middot; @@TDHOST@@</dd>
+      <dt>Host artifacts</dt>
+      <dd>/tmp/.td-agent.lock &middot; /tmp/.dsync_rs.cache &middot; <code class="inl">.td-agent</code> &middot; from strings only: <code class="inl">.td-singleton</code>, <code class="inl">.td-www</code>, <code class="inl">ag_dbg.log</code></dd>
+      <dt>Protocol markers</dt>
+      <dd>td-enc-v1 &middot; ENCSTART1 &middot; ENCOK1</dd>
+    </dl>
+
+    <h3>Detection when we looked</h3>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Sample</th><th>VirusTotal</th><th>Date</th></tr></thead>
+        <tbody>
+          <tr><td>Campaign-1 implant</td><td class="m">2 of 74</td><td class="m">2026-11-17</td></tr>
+          <tr><td>Campaign-1 stager</td><td class="m">10 of 74</td><td class="m">2026-11-17</td></tr>
+          <tr><td>Campaign-2 implant</td><td class="m">17 of 72</td><td class="m">2026-11-28</td></tr>
+          <tr><td>Campaign-2 loader</td><td class="m">2 of 72</td><td class="m">2026-11-28</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before our
+    capture, and one engine already labelled it <code class="inl">Backdoor.Linux.TdTunnel</code>. All four
+    samples are on MalwareBazaar.</p>
+  </section>
+
+  <!-- METHOD -->
+  <section>
+    <span class="kick">08 &middot; Method and limits</span>
+    <h2>What we did, and what we do not know</h2>
+    <ul class="list">
+      <li><strong>Sensor capture.</strong> Both campaigns were recorded by our honeypot sensors, which also fetched the files the attackers pointed them at.</li>
+      <li><strong>Static analysis</strong> of the x86-64 builds from both campaigns.</li>
+      <li><strong>One lab run (2026-11-23).</strong> The first implant ran for about 20 seconds in an isolated VM whose only network was a simulated internet. It never reached a real server and never completed its protocol handshake.</li>
+      <li><strong>Contact with live infrastructure (2026-11-28).</strong> From a disposable host we downloaded the new build, connected to the control endpoint, tested the default access token and sent the protocol&rsquo;s opening message. The server closed the connection there and we went no further.</li>
+    </ul>
+    <ul class="list">
+      <li>Everything about what the implant does after registering comes from code, not observation.</li>
+      <li>How the protocol&rsquo;s encryption is keyed is not determined.</li>
+      <li>Several commands are known by name only.</li>
+      <li>Infrastructure status was last checked on 2026-11-28.</li>
+      <li>Third-party findings are cited, not verified.</li>
+    </ul>
+    <p class="note"><strong>Revision 3 (2026-12-05).</strong> A claim-by-claim re-check. Withdrew the statements
+    that the encryption key comes from the TLS session, that the analysis check is container-based, that the
+    implant installs its crontab after registering, and that this was static analysis only. Replaced
+    &ldquo;first caught&rdquo; and &ldquo;near-undetected&rdquo; with dates and counts. Added the Fluentd note,
+    this section, and new network rules. Earlier: revision 2 (2026-11-28) added the second campaign;
+    revision 1 (2026-11-23) was the initial publication.</p>
+  </section>
+
+  <footer>
+    <p class="mono">td-agent &middot; Rust Linux remote-access kit &middot; TLP:CLEAR</p>
+    <p>Captured on our own sensors. Description and detection only; no malware binaries are distributed in
+    this repository. Full writeup in
+    <a href="https://github.com/its-pickle-rickk/td-agent">README.md</a>.</p>
+    <p><a href="https://github.com/its-pickle-rickk/td-agent">GitHub</a> &middot;
+    <a href="https://its-pickle-rickk.github.io/S1n/">s1n-1.5</a> &middot;
+    <a href="https://github.com/its-pickle-rickk/Heyiwei">Heyiwei / LTM2</a> &middot;
+    MIT License</p>
+  </footer>
+
+</main>
+
+<script>
+(function(){
+  var sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>';
+  var moon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  var btn=document.getElementById('themeBtn');
+  function cur(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;
+    return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+  function paint(){btn.innerHTML=cur()==='dark'?sun:moon;}
+  try{var s=localStorage.getItem('td-agent-theme');if(s)document.documentElement.setAttribute('data-theme',s);}catch(e){}
+  paint();
+  btn.addEventListener('click',function(){
+    var next=cur()==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme',next);
+    try{localStorage.setItem('td-agent-theme',next);}catch(e){}
+    paint();
+  });
+  document.querySelectorAll('.cp').forEach(function(b){
+    b.addEventListener('click',function(){
+      var el=document.getElementById(b.getAttribute('data-copy'));
+      var txt=el?(el.textContent||'').trim():'';
+      function done(){b.classList.add('done');var o=b.textContent;b.textContent='copied';
+        setTimeout(function(){b.classList.remove('done');b.textContent=o;},1400);}
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(done,function(){sel(el);});
+      }else{sel(el);}
+      function sel(n){try{var r=document.createRange();r.selectNodeContents(n);
+        var s=window.getSelection();s.removeAllRanges();s.addRange(r);}catch(e){}}
+    });
+  });
+})();
+</script>
+</body>
+</html>
