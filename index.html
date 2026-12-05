@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>td-agent: a Rust Linux RAT that hides in plain TLS</title>
-<meta name="description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
-<meta name="author" content="Phoenix A honeypot project">
+<meta name="description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what I observed and what I could not confirm, with YARA and Suricata rules.">
+<meta name="author" content="its_pickle_rickk">
+<meta name="fediverse:creator" content="@its_pickle_rickk@infosec.exchange">
+<link rel="me" href="https://infosec.exchange/@its_pickle_rickk">
 <link rel="canonical" href="https://its-pickle-rickk.github.io/td-agent/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Phoenix A honeypot project">
 <meta property="og:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
-<meta property="og:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
+<meta property="og:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what I observed and what I could not confirm, with YARA and Suricata rules.">
 <meta property="og:url" content="https://its-pickle-rickk.github.io/td-agent/">
 <meta property="og:image" content="https://its-pickle-rickk.github.io/td-agent/card.png?v=3">
 <meta property="og:image:type" content="image/png">
@@ -21,7 +23,7 @@
 <meta property="article:modified_time" content="2026-12-05">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
-<meta name="twitter:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what we observed and what we could not confirm, with YARA and Suricata rules.">
+<meta name="twitter:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what I observed and what I could not confirm, with YARA and Suricata rules.">
 <meta name="twitter:image" content="https://its-pickle-rickk.github.io/td-agent/card.png?v=3">
 <meta name="twitter:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -202,16 +204,16 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
     <h1>td<span class="slash">-</span>agent</h1>
     <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
-    <p class="byline">Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 3 (2026-12-05)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 3 (2026-12-05)</p>
     <div class="abstract prose">
-      <p>td-agent is a remote-access implant for Linux written in Rust. Our honeypot sensors captured it twice:
+      <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice:
       on 2026-11-15, and again on entirely new infrastructure on 2026-11-28. Both times it came from the same
       kit, with the same builder placeholder, the same unchanged default access token and a different campaign
       tag.</p>
-      <p>Its control channel is standard TLS 1.3 to a WebSocket endpoint, behind Cloudflare in the campaign we
-      could check, so there is no home-made transport for a network sensor to recognise. We found no public
-      write-up of it when we first published, but we were not the first to see the file: VirusTotal received
-      it eight days before our capture.</p>
+      <p>Its control channel is standard TLS 1.3 to a WebSocket endpoint, behind Cloudflare in the campaign I
+      could check, so there is no home-made transport for a network sensor to recognise. I found no public
+      write-up of it when I first published, but I was not the first to see the file: VirusTotal received
+      it eight days before my capture.</p>
     </div>
     <div class="facts">
       <span class="fact"><b>2</b> campaigns captured</span>
@@ -226,7 +228,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       Data&rsquo;s Fluentd log collector. A <code class="inl">td-agent</code> service,
       <code class="inl">/etc/td-agent</code> or <code class="inl">/var/log/td-agent</code> on a server is
       normally that legitimate software. The implant uses the name for a hidden dotfile,
-      <code class="inl">.td-agent</code>, started with a lone <code class="inl">--bypass</code> argument. We do
+      <code class="inl">.td-agent</code>, started with a lone <code class="inl">--bypass</code> argument. I do
       not know whether the name was chosen as a disguise.</p>
     </div>
   </div>
@@ -236,7 +238,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
   <!-- CAPTURE -->
   <section>
     <span class="kick">00 &middot; Capture</span>
-    <h2>What we saw</h2>
+    <h2>What I saw</h2>
     <div class="prose">
       <p>Two campaigns, thirteen days apart, with nothing shared between them except the kit itself.
       <span class="ev s">sensor</span></p>
@@ -256,20 +258,20 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     </div>
     <div class="prose">
       <p>The first campaign&rsquo;s stager called itself a &ldquo;library 0day campaign stager&rdquo; in a
-      comment. What actually reached our sensors was a 2021 Apache bug.</p>
+      comment. What actually reached my sensors was a 2021 Apache bug.</p>
       <p>The second campaign was recognised on sight because one string survived the move to new
       infrastructure: a path component used in both the download address and the C2 endpoint. The same string
-      is compiled into both implant builds. It ties these two campaigns together, though we cannot tell
+      is compiled into both implant builds. It ties these two campaigns together, though I cannot tell
       whether it identifies this operator or is a kit default nobody changed.</p>
     </div>
     <div class="call ok">
       <p class="h">How to read this report</p>
-      <p>Each claim rests on one of four kinds of evidence, and we say which.
+      <p>Each claim rests on one of four kinds of evidence, and I say which.
       <span class="ev s">sensor</span> means seen on the honeypot.
       <span class="ev l">lab</span> means seen when running the sample in an isolated VM against a simulated
-      internet. <span class="ev p">probe</span> means seen when we connected to the operator&rsquo;s live
+      internet. <span class="ev p">probe</span> means seen when I connected to the operator&rsquo;s live
       server from a disposable host. <span class="ev c">code</span> means read from the binary and its
-      strings, and not exercised by us.</p>
+      strings, and not exercised by me.</p>
     </div>
   </section>
 
@@ -278,7 +280,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <span class="kick">01 &middot; The implant</span>
     <h2>A Rust binary configured by its loader</h2>
     <ul class="list">
-      <li><strong>Build.</strong> Rust, statically linked ELF. The loaders offer five builds (arm64, armv7, armv6, x86, x86-64). We analysed the x86-64 build from each campaign; the other four were not examined. <span class="ev c">code</span></li>
+      <li><strong>Build.</strong> Rust, statically linked ELF. The loaders offer five builds (arm64, armv7, armv6, x86, x86-64). I analysed the x86-64 build from each campaign; the other four were not examined. <span class="ev c">code</span></li>
       <li><strong>Launch.</strong> It runs only when started with <code class="inl">--bypass</code>. Without that argument it exits at once. <span class="ev l">lab</span></li>
       <li><strong>Configuration.</strong> The loader sets a group of <code class="inl">TD_*</code> environment variables: server, ports, transport, a campaign tag (<code class="inl">TD_PROJ</code>) and others. The kit fills in a build-time placeholder, <code class="inl">@@TDHOST@@</code>, which is still visible in the binary. <span class="ev c">code</span></li>
       <li><strong>On the host.</strong> A run lock at <code class="inl">/tmp/.td-agent.lock</code> and a cached bot ID at <code class="inl">/tmp/.dsync_rs.cache</code>. Both appeared in the lab run. <span class="ev l">lab</span></li>
@@ -298,16 +300,16 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <ul class="list">
       <li><strong>An access gate.</strong> The WebSocket address carries a token in its query string. A missing or wrong token is refused; the kit&rsquo;s default token, <code class="inl">ChangeMe_GateToken_9f3K</code>, was accepted by the live server, so the operator never changed it. <span class="ev p">probe</span></li>
       <li><strong>A framed protocol called <code class="inl">td-enc-v1</code>.</strong> Length-prefixed frames, an opening exchange marked <code class="inl">ENCSTART1</code> and <code class="inl">ENCOK1</code>, and commands that are plain ASCII keywords. <span class="ev c">code</span></li>
-      <li><strong>Four transports.</strong> TLS, WebSocket, plain TCP and UDP are selectable, along with a plaintext tunnel mode. We saw only the WebSocket-over-TLS form in use. <span class="ev c">code</span></li>
+      <li><strong>Four transports.</strong> TLS, WebSocket, plain TCP and UDP are selectable, along with a plaintext tunnel mode. I saw only the WebSocket-over-TLS form in use. <span class="ev c">code</span></li>
     </ul>
     <div class="call">
-      <p class="h">What we do not know: how its encryption is keyed</p>
+      <p class="h">What I do not know: how its encryption is keyed</p>
       <p>The binary&rsquo;s error messages and libraries show that frames can be encrypted and authenticated
       inside TLS. An earlier revision of this report said the key comes from the TLS session and concluded
-      that a sensor could not join the protocol. We have withdrawn that. No code path supports it, and it
+      that a sensor could not join the protocol. I have withdrawn that. No code path supports it, and it
       could not work as described: a proxy that terminates TLS gives the implant and the real server two
-      different sessions, and the plain TCP and UDP transports have no TLS session at all. When we sent the
-      opening message to the live server it closed the connection without replying, and we do not know
+      different sessions, and the plain TCP and UDP transports have no TLS session at all. When I sent the
+      opening message to the live server it closed the connection without replying, and I do not know
       why.</p>
     </div>
   </section>
@@ -318,7 +320,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <h2>An access and pivoting tool</h2>
     <div class="prose">
       <p>td-agent is built for hands-on access, not for mining or denial of service. Its commands are ASCII
-      keywords. For some we found supporting code and strings; others we know only by name, and we mark
+      keywords. For some I found supporting code and strings; others I know only by name, and I mark
       them so. <span class="ev c">code</span></p>
     </div>
     <div class="tw">
@@ -336,23 +338,23 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       </table>
     </div>
     <div class="prose">
-      <p>We found no command for sending files from the victim back to the operator, though a shell and a
+      <p>I found no command for sending files from the victim back to the operator, though a shell and a
       tunnel make one unnecessary.</p>
       <p><strong>A compromised host may also serve as a node.</strong> Several of the binary&rsquo;s internal
       log messages describe a listening node that shares one port between control traffic, payload downloads
       and tunnels, and that fetches payloads from an upstream panel. Read together they suggest an infected
-      machine can be turned into a relay or staging point for others. We did not observe this.</p>
+      machine can be turned into a relay or staging point for others. I did not observe this.</p>
     </div>
   </section>
 
   <!-- PERSISTENCE AND ANALYSIS CHECK -->
   <section>
     <span class="kick">04 &middot; Staying put</span>
-    <h2>Persistence, and a check we never saw fire</h2>
+    <h2>Persistence, and a check I never saw fire</h2>
     <ul class="list">
       <li><strong>Observed: the stager&rsquo;s cron job.</strong> The first campaign&rsquo;s stager installed a cron entry that runs every three minutes, looks for a process with a <code class="inl">--bypass</code> argument, and restarts the hidden binary if none is running. It replaces the whole crontab instead of adding to it, so existing entries vanish. <span class="ev s">sensor</span></li>
       <li><strong>Not observed: the implant&rsquo;s own watchdog.</strong> Strings in the binary point to one, including an <code class="inl">@reboot</code> entry, but a 20-second lab run installed nothing beyond the lock file and bot ID. <span class="ev c">code</span> <span class="ev l">lab</span></li>
-      <li><strong>An analysis-environment check, read from code only.</strong> The binary holds a list of words (<code class="inl">sandbox</code>, <code class="inl">malware</code>, <code class="inl">cuckoo</code>, <code class="inl">virus</code>, <code class="inl">sample</code>, <code class="inl">analys</code>), and the code suggests that on a match it stalls instead of exiting, so a sandbox would see a live but idle process. No lab run got far enough to show this, and we do not know what the words are compared against. <span class="ev c">code</span></li>
+      <li><strong>An analysis-environment check, read from code only.</strong> The binary holds a list of words (<code class="inl">sandbox</code>, <code class="inl">malware</code>, <code class="inl">cuckoo</code>, <code class="inl">virus</code>, <code class="inl">sample</code>, <code class="inl">analys</code>), and the code suggests that on a match it stalls instead of exiting, so a sandbox would see a live but idle process. No lab run got far enough to show this, and I do not know what the words are compared against. <span class="ev c">code</span></li>
       <li><strong>It connects first.</strong> In the lab the implant tried to reach its server regardless of how the machine was named, so network monitoring sees it even where a sandbox is suspected. <span class="ev l">lab</span></li>
     </ul>
     <p class="note">Withdrawn from earlier revisions: that the analysis check is container-based (the file paths
@@ -366,17 +368,17 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <h2>A kit, written by a Chinese speaker</h2>
     <ul class="list">
       <li><strong>The developer&rsquo;s working language is Chinese.</strong> The implant&rsquo;s internal status, error and log messages are in Chinese. That describes whoever wrote the kit, not necessarily whoever runs it. <span class="ev c">code</span></li>
-      <li><strong>The campaign tags read as pinyin.</strong> <code class="inl">dadian</code> matches 打点, security slang for gaining an initial foothold, and a third-party tag <code class="inl">quanliang</code> matches 全量, &ldquo;full volume&rdquo;. This is our reading of the tags, not something the samples state.</li>
-      <li><strong>It is a kit.</strong> A builder placeholder left in the binary, a default token nobody changed, and a campaign field that has carried two values across two sets of infrastructure. An unchanged default tells us the operator was careless or did not need to care. It does not tell us the author runs the campaigns.</li>
+      <li><strong>The campaign tags read as pinyin.</strong> <code class="inl">dadian</code> matches 打点, security slang for gaining an initial foothold, and a third-party tag <code class="inl">quanliang</code> matches 全量, &ldquo;full volume&rdquo;. This is my reading of the tags, not something the samples state.</li>
+      <li><strong>It is a kit.</strong> A builder placeholder left in the binary, a default token nobody changed, and a campaign field that has carried two values across two sets of infrastructure. An unchanged default tells me the operator was careless or did not need to care. It does not tell me the author runs the campaigns.</li>
     </ul>
     <div class="call ok">
       <p class="h">Independent reporting</p>
-      <p>After our first publication, <a href="https://x.com/DFIR_Radar/status/2123748862976549277">DFIR_Radar</a>
+      <p>After my first publication, <a href="https://x.com/DFIR_Radar/status/2123748862976549277">DFIR_Radar</a>
       described the same implant from a different vantage point: an exposed operator working directory. Their
-      account matches ours on the Rust implant, the <code class="inl">--bypass</code> flag, the Chinese strings
+      account matches mine on the Rust implant, the <code class="inl">--bypass</code> flag, the Chinese strings
       and the kit model, and goes further: two more campaign tags, Windows and PHP stagers, a second operator
       on the same hosts, and a large queue of targets built from internet-scan searches. Those findings are
-      theirs. We hold no archived copy and have not verified their figures.</p>
+      theirs. I hold no archived copy and have not verified their figures.</p>
     </div>
   </section>
 
@@ -394,7 +396,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
         <thead><tr><th>File</th><th>What it covers</th><th>Tested</th></tr></thead>
         <tbody>
           <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The Linux implant, by protocol markers, kit defaults and file names; plus a hunt rule for the reused path string</td><td>Compiles cleanly; matches the x86-64 implants from both campaigns and not the loader scripts</td></tr>
-          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. Load test only: we have no captured traffic to replay</td></tr>
+          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. Load test only: I have no captured traffic to replay</td></tr>
         </tbody>
       </table>
     </div>
@@ -406,7 +408,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <li>A non-browser Linux process holding a long-lived TLS WebSocket connection to a recently registered domain.</li>
       <li><strong>Do not alert on the name alone.</strong> A <code class="inl">td-agent</code> service and <code class="inl">/etc/td-agent</code> belong to the legitimate Fluentd package.</li>
     </ul>
-    <p class="note">We have no capture of the implant&rsquo;s TLS handshake, so we publish no JA3 or JA4 value.
+    <p class="note">I have no capture of the implant&rsquo;s TLS handshake, so I publish no JA3 or JA4 value.
     The YARA rule covers Linux builds only.</p>
   </section>
 
@@ -421,7 +423,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd><span class="hash"><span id="h1">d417b32fa0969341f3896d58b986034a23d87ddac078f3fe486817a0b695565b</span> <button class="cp" data-copy="h1">copy</button></span></dd>
       <dt>Loader SHA-256</dt>
       <dd><span class="hash"><span id="h2">df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352</span> <button class="cp" data-copy="h2">copy</button></span></dd>
-      <dt>Reached our sensor from</dt>
+      <dt>Reached my sensor from</dt>
       <dd>211.167.49.80 &middot; Docker API container-create &middot; 2026-11-28 16:07 UTC</dd>
       <dt>Control server</dt>
       <dd>123872.xyz:443 &middot; WebSocket path <code class="inl">/Q1fc8a9OCb7AsC6f/wsGate</code></dd>
@@ -442,7 +444,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd><span class="hash"><span id="h3">babd64048ff87611dfa55af74a882d62e4d6eb42e51fc0de495b74226bc90845</span> <button class="cp" data-copy="h3">copy</button></span></dd>
       <dt>Stager SHA-256</dt>
       <dd><span class="hash"><span id="h4">49fad589b95e8ed3f9c2816691ceb2906a4fb91ebbd51584ce5ecc124f4c9abc</span> <button class="cp" data-copy="h4">copy</button></span></dd>
-      <dt>Reached our sensors from</dt>
+      <dt>Reached my sensors from</dt>
       <dd>202.160.70.69 &middot; Apache path-traversal requests &middot; 2026-11-15 07:33&ndash;10:58 UTC</dd>
       <dt>Stager</dt>
       <dd>http://188.165.53.219:8080/stager_lib.sh</dd>
@@ -465,7 +467,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd>td-enc-v1 &middot; ENCSTART1 &middot; ENCOK1</dd>
     </dl>
 
-    <h3>Detection when we looked</h3>
+    <h3>Detection when I looked</h3>
     <div class="tw">
       <table>
         <thead><tr><th>Sample</th><th>VirusTotal</th><th>Date</th></tr></thead>
@@ -477,7 +479,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
         </tbody>
       </table>
     </div>
-    <p class="note">VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before our
+    <p class="note">VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before my
     capture, and one engine already labelled it <code class="inl">Backdoor.Linux.TdTunnel</code>. All four
     samples are on MalwareBazaar.</p>
   </section>
@@ -485,12 +487,12 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
   <!-- METHOD -->
   <section>
     <span class="kick">08 &middot; Method and limits</span>
-    <h2>What we did, and what we do not know</h2>
+    <h2>What I did, and what I do not know</h2>
     <ul class="list">
-      <li><strong>Sensor capture.</strong> Both campaigns were recorded by our honeypot sensors, which also fetched the files the attackers pointed them at.</li>
+      <li><strong>Sensor capture.</strong> Both campaigns were recorded by my honeypot sensors, which also fetched the files the attackers pointed them at.</li>
       <li><strong>Static analysis</strong> of the x86-64 builds from both campaigns.</li>
       <li><strong>One lab run (2026-11-23).</strong> The first implant ran for about 20 seconds in an isolated VM whose only network was a simulated internet. It never reached a real server and never completed its protocol handshake.</li>
-      <li><strong>Contact with live infrastructure (2026-11-28).</strong> From a disposable host we downloaded the new build, connected to the control endpoint, tested the default access token and sent the protocol&rsquo;s opening message. The server closed the connection there and we went no further.</li>
+      <li><strong>Contact with live infrastructure (2026-11-28).</strong> From a disposable host I downloaded the new build, connected to the control endpoint, tested the default access token and sent the protocol&rsquo;s opening message. The server closed the connection there and I went no further.</li>
     </ul>
     <ul class="list">
       <li>Everything about what the implant does after registering comes from code, not observation.</li>
@@ -509,12 +511,13 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
 
   <footer>
     <p class="mono">td-agent &middot; Rust Linux remote-access kit &middot; TLP:CLEAR</p>
-    <p>Captured on our own sensors. Description and detection only; no malware binaries are distributed in
+    <p>Captured on my own sensors. Description and detection only; no malware binaries are distributed in
     this repository. Full writeup in
     <a href="https://github.com/its-pickle-rickk/td-agent">README.md</a>.</p>
     <p><a href="https://github.com/its-pickle-rickk/td-agent">GitHub</a> &middot;
     <a href="https://its-pickle-rickk.github.io/S1n/">s1n-1.5</a> &middot;
     <a href="https://github.com/its-pickle-rickk/Heyiwei">Heyiwei / LTM2</a> &middot;
+    <a rel="me" href="https://infosec.exchange/@its_pickle_rickk">Mastodon</a> &middot;
     MIT License</p>
   </footer>
 

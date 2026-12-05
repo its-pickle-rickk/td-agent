@@ -11,33 +11,33 @@ from honeypot capture, static analysis and a contained lab run. Description and 
 > log collector (renamed `fluent-package` in v5, with `td-agent` kept as a service alias). A `td-agent`
 > service, `/etc/td-agent` or `/var/log/td-agent` on a server is normally that legitimate software. The
 > implant described here uses the name for a hidden dotfile, `.td-agent`, started with a lone `--bypass`
-> argument, and leaves the `/tmp` files listed under *Indicators of compromise*. We do not know whether the
+> argument, and leaves the `/tmp` files listed under *Indicators of compromise*. I do not know whether the
 > name was chosen as a disguise.
 
 ---
 
 ## TL;DR
 
-**td-agent** is a bespoke **Rust** Linux remote-access implant, captured by our honeypot sensors on
-2026-11-15 and again on fresh infrastructure on 2026-11-28. We found no public write-up of it when we first
-published, but we were not the first to see the file: VirusTotal received the campaign-1 implant on
-2026-11-07, eight days before our capture, and one engine already labelled it `Backdoor.Linux.TdTunnel`.
+**td-agent** is a bespoke **Rust** Linux remote-access implant, captured by my honeypot sensors on
+2026-11-15 and again on fresh infrastructure on 2026-11-28. I found no public write-up of it when I first
+published, but I was not the first to see the file: VirusTotal received the campaign-1 implant on
+2026-11-07, eight days before my capture, and one engine already labelled it `Backdoor.Linux.TdTunnel`.
 It is notable for three reasons:
 
 1. **It hides inside standard TLS.** Many custom RATs use a home-made transport that a network sensor can
    recognise by its bytes. td-agent runs its control channel over **standard TLS 1.3** (`rustls`), and in
-   the one campaign we could check, the server sat **behind Cloudflare**. There is no bespoke *transport*
-   to write a signature for. Like any TLS client it could still be fingerprinted by its handshake, but we
+   the one campaign I could check, the server sat **behind Cloudflare**. There is no bespoke *transport*
+   to write a signature for. Like any TLS client it could still be fingerprinted by its handshake, but I
    have no capture to publish a fingerprint from. Inside TLS it runs its own framed protocol, `td-enc-v1`,
-   which includes an encryption layer of its own. How that layer is keyed is something we did **not**
+   which includes an encryption layer of its own. How that layer is keyed is something I did **not**
    determine; an earlier revision of this report claimed otherwise (see `td-enc-v1` below).
 2. **It's a full access/pivot platform, not a bot.** Remote shell, file transfer, on-host HTTP server, port
    listeners, and tunnelling over four transports — not a DDoS/miner payload.
 3. **It appears built to stall under analysis instead of quitting.** The code suggests that when it
    suspects an analysis environment it keeps connecting but holds back its working stage, so a sandbox
-   would see a live but idle process. We read this from the code and never saw it happen.
+   would see a live but idle process. I read this from the code and never saw it happen.
 
-Detection was low when we looked: 2 of 74 VirusTotal engines flagged the campaign-1 implant on 2026-11-17,
+Detection was low when I looked: 2 of 74 VirusTotal engines flagged the campaign-1 implant on 2026-11-17,
 and 17 of 72 flagged the campaign-2 build on 2026-11-28 (the full table is under *Indicators of
 compromise*). It was delivered by a short, disposable two-tier campaign off throwaway infrastructure.
 Builder artifacts in the binary indicate td-agent is one instance of a **reusable kit**, and the 2026-11-28
@@ -65,7 +65,7 @@ The one artifact that survived the entire infrastructure
 rotation is the **reused URL path-secret `Q1fc8a9OCb7AsC6f`** — baked into the original delivery CDN
 (`cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/…`) *and* into the new campaign's delivery URL and C2 WebSocket
 endpoints. The same string is compiled into both implant builds. It outlives the disposable infrastructure
-and is what let us recognise the second campaign. We cannot tell whether it identifies this operator or is
+and is what let me recognise the second campaign. I cannot tell whether it identifies this operator or is
 simply a kit default nobody changed, like the gate token.
 
 New campaign delivery is now the kit's **full three-way model** (confirming v1's inference from the original
@@ -73,7 +73,7 @@ stager's *"no R2 fallback"* comment): try a primary raw-IP CDN → a Cloudflare-
 **Cloudflare R2** object-storage bucket. The loader also fires an HTTP **telemetry beacon** reporting the
 victim hostname, architecture, and the download's HTTP status.
 
-> **Status.** This infrastructure was live when we last checked, on 2026-11-28. We have not checked since,
+> **Status.** This infrastructure was live when I last checked, on 2026-11-28. I have not checked since,
 > so treat the `dadian2026` indicators below as recent, not as confirmed current.
 
 ---
@@ -153,7 +153,7 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 ### `td-enc-v1` — control protocol
 
 - **Transport = standard TLS 1.3** (RFC 8446) via `rustls` + `oxitls-rustcrypto-provider`, fronted
-  by **Cloudflare** in the campaign we could check (the C2 `123872.xyz:443` presents a Let's Encrypt cert `CN=123872.xyz` and
+  by **Cloudflare** in the campaign I could check (the C2 `123872.xyz:443` presents a Let's Encrypt cert `CN=123872.xyz` and
   upgrades to WebSocket with `HTTP 101`). TLS record encryption, key schedule, and X25519 key agreement are
   the stock TLS stack.
 
@@ -163,13 +163,13 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 
   **Withdrawn.** Revision 2 of this report said the key for that layer is derived from the TLS session
   through the RFC 5705 exporter, and concluded that the protocol cannot be joined by a sensor even after TLS
-  is terminated. We found no code path supporting that. It was inferred from the probe described below, and
+  is terminated. I found no code path supporting that. It was inferred from the probe described below, and
   it could not work as described: a proxy that terminates TLS, as Cloudflare does, gives the implant and the
   real server two different TLS sessions, and the `tcp` and `udp` transports have no TLS session at all.
 
-  **What the probe showed.** On 2026-11-28, after the access token was accepted, we sent the protocol's
+  **What the probe showed.** On 2026-11-28, after the access token was accepted, I sent the protocol's
   opening message with the encryption switch both off and on. Each time the server closed the connection
-  without replying. We do not know why, and we draw no conclusion from it. *(probe)*
+  without replying. I do not know why, and I draw no conclusion from it. *(probe)*
 
 - **Handshake:** the opening exchange uses the ASCII markers `ENCSTART1` (client) and `ENCOK1` (server);
   the trailing `1` is part of the marker and matches the protocol name `td-enc-v1`. The opening message also
@@ -210,14 +210,14 @@ dispatcher) includes:
 | `LISTEN` | Presumably opens a listener on the host | Name only |
 | `HTTPD` / `UNHTTPD` | Presumably starts and stops a web server on the host | Name only |
 
-"Name only" means the command exists as a keyword in the binary but we did not examine its handler, so the
-description is a reading of the name. We found no command for sending files from the victim back to the
+"Name only" means the command exists as a keyword in the binary but I did not examine its handler, so the
+description is a reading of the name. I found no command for sending files from the victim back to the
 operator, though a shell and a tunnel make one unnecessary.
 
 **A compromised host may also serve as a node.** Several of the binary's internal log messages (quoted
 under *Provenance & attribution*) describe a listening node that shares one port between control traffic,
 payload downloads and tunnels, and that fetches payloads from an upstream panel. Read together they suggest
-an infected machine can be turned into a relay or staging point for others. We did not observe this.
+an infected machine can be turned into a relay or staging point for others. I did not observe this.
 
 ### Analysis-environment check (read from code, not observed)
 
@@ -226,10 +226,10 @@ At startup the implant builds a list of indicator substrings — **`sandbox`, `m
 
 - **What the code suggests.** On a match the implant does not exit. It counts, waits and loops, holding
   back its working stage; with no match it carries on. *(code)*
-- **What we saw.** Nothing that confirms it. No lab run got further than trying to connect, so the effect
+- **What I saw.** Nothing that confirms it. No lab run got further than trying to connect, so the effect
   of the check has never been observed. A lab comparison between a clean machine name and one seeded with
   the indicator words (hostname, user name and file path) showed identical connection attempts, which tells
-  us only that the implant tries to reach its server before the check matters. *(lab)*
+  me only that the implant tries to reach its server before the check matters. *(lab)*
 - **What is compared against the words is not known.** That same comparison shows it is not simply the
   hostname, user name or binary path.
 - **Withdrawn.** Earlier revisions said the check is container- or cgroup-based, because cgroup file paths
@@ -244,7 +244,7 @@ At startup the implant builds a list of indicator substrings — **`sandbox`, `m
   binary with `--bypass` if not. It replaces the user's whole crontab instead of adding to it, so existing
   entries are lost, which is itself a sign of compromise. *(sensor)*
 - **Not observed: the implant's own watchdog.** The binary contains strings that point to a watchdog of
-  its own (`watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass`). We never saw it install
+  its own (`watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass`). I never saw it install
   anything: a 20-second lab run left only the run lock (`/tmp/.td-agent.lock`) and the cached bot ID
   (`/tmp/.dsync_rs.cache`). *(code, lab)*
 - **Withdrawn.** Earlier revisions said the implant writes its crontab after registering with a server.
@@ -292,9 +292,9 @@ operation bare. Their findings corroborate the core of this writeup — the Rust
 flag, the Chinese operator strings, `cdn.876553.xyz` compiled in, and the reusable-kit / path-secret model —
 and extend it well past what a single honeypot sensor can see.
 
-This is **genuinely independent**, not the same telemetry seen twice: our sensors never observed
-`130.94.37.220` or the second operator's `147.182.248.124` at all (our capture came from a separate web-RCE
-sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** reporting, not ours:
+This is **genuinely independent**, not the same telemetry seen twice: my sensors never observed
+`130.94.37.220` or the second operator's `147.182.248.124` at all (my capture came from a separate web-RCE
+sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** reporting, not mine:
 
 - **The "factory."** ~85 exploit kits and **443,706 queued targets**, fed by 65 Shodan and 12 FOFA queries,
   mostly abusing **no-authentication management interfaces** — Node-RED, go2rtc, Flowise, Langflow, Ray,
@@ -302,7 +302,7 @@ sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** report
   CVEs as they publish. A tracked "hit" is not a live host: of thousands of hits, a much smaller number
   fetched a stager and fewer still registered.
 - **More campaign tags.** `TD_PROJ` values `dadian1000` and `quanliang2026` — alongside the `0day-lib` and
-  `dadian2026` seen in our own telemetry. **Four** known campaign tags across the two reports, reinforcing the
+  `dadian2026` seen in my own telemetry. **Four** known campaign tags across the two reports, reinforcing the
   per-deployment-tag kit model documented above.
 - **Honeypot-pool evasion (`fire_gated.sh`).** The operator fires a 150-host sample, waits ~150 s, and asks
   the panel how many registered — writing off low-conversion pools as "honeypot farms." Worth noting for
@@ -313,11 +313,11 @@ sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** report
   config, because a second intruder may be in it.
 - **More stager variants.** PHP and Windows stagers in addition to the five ELF architectures; the Windows
   stager drops the implant as `%TEMP%\svchost.exe`.
-- **Additional host artifacts to hunt** (reported by DFIR_Radar; *not all present in the sample we analyzed*,
+- **Additional host artifacts to hunt** (reported by DFIR_Radar; *not all present in the sample I analyzed*,
   so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
   `/tmp/.cache_*`.
 
-**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277). We hold no
+**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277). I hold no
 archived copy of it and have not verified its figures.
 
 ---
@@ -337,7 +337,7 @@ Rules are in [`detection/td-agent.yar`](detection/td-agent.yar).
 | `td_agent_rust_rat` | The Linux implant (ELF), by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches the x86-64 implants from both campaigns and not the stager or loader scripts |
 | `td_agent_path_secret` | The reused URL path-secret, in any file | Hunt rule. Matches both implants, the stager and the loader, and also any log or document containing the string |
 
-The first rule covers Linux builds only. Third-party reporting mentions Windows and PHP stagers, which we
+The first rule covers Linux builds only. Third-party reporting mentions Windows and PHP stagers, which I
 have not seen and do not cover.
 
 ### Suricata
@@ -358,12 +358,12 @@ Revision 3 corrected the order of the buffer keyword in the three older HTTP rul
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
-All 12 rules load in Suricata 7.0.3 with no errors or warnings. That is a load test only: we have no
+All 12 rules load in Suricata 7.0.3 with no errors or warnings. That is a load test only: I have no
 captured traffic to replay, so none of these rules has been seen to fire.
 
-> **Note on the handshake rules (4200001/4200002):** on the deployment we observed the whole protocol is
+> **Note on the handshake rules (4200001/4200002):** on the deployment I observed the whole protocol is
 > inside TLS, so the `ENCSTART1`/`ENCOK1` markers are **not** visible on the wire. These two rules can fire
-> only against the plaintext tunnel mode (`TUNPLAIN`) or a deployment without TLS, neither of which we have
+> only against the plaintext tunnel mode (`TUNPLAIN`) or a deployment without TLS, neither of which I have
 > seen in use. Treat them as hunt rules, and rely on the host, binary and cleartext-HTTP (loader and
 > telemetry) signatures first.
 
@@ -379,7 +379,7 @@ captured traffic to replay, so none of these rules has been seen to fire.
   but was not observed.
 - Unexpected on-host HTTP listener or outbound tunnels from a server process.
 - A non-browser Linux process holding a long-lived TLS 1.3 WebSocket connection to a recently registered
-  domain. We have no handshake capture, so we publish no JA3 or JA4 value.
+  domain. I have no handshake capture, so I publish no JA3 or JA4 value.
 - **The implant tries to reach its server before any analysis check matters**, so network monitoring sees
   it even in a sandbox. That much was observed in the lab.
 - **Do not alert on the name alone.** A `td-agent` service, `/etc/td-agent` and `/var/log/td-agent` belong
@@ -390,7 +390,7 @@ captured traffic to replay, so none of these rules has been seen to fire.
 
 ## Indicators of compromise
 
-### Detection at the time we looked (VirusTotal)
+### Detection at the time I looked (VirusTotal)
 
 | Sample | Detections | Date of reading |
 | :--- | :--- | :--- |
@@ -399,7 +399,7 @@ captured traffic to replay, so none of these rules has been seen to fire.
 | Campaign-2 implant `d417b32f…` | 17 of 72 | 2026-11-28 |
 | Campaign-2 loader `df92029c…` | 2 of 72 | 2026-11-28 |
 
-VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before our capture. One of the
+VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before my capture. One of the
 two engines flagging it on 2026-11-17 used the label `Backdoor.Linux.TdTunnel`. All four samples are on
 MalwareBazaar.
 
@@ -409,7 +409,7 @@ MalwareBazaar.
 | :--- | :--- |
 | Implant SHA-256 (x86-64) | `d417b32fa0969341f3896d58b986034a23d87ddac078f3fe486817a0b695565b` |
 | Loader SHA-256 | `df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352` |
-| Reached our sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
+| Reached my sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
 | Loader URL | `http://149.104.111.71/stg6.sh` |
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
 | Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}` |
@@ -425,7 +425,7 @@ MalwareBazaar.
 | :--- | :--- |
 | Implant SHA-256 | `babd64048ff87611dfa55af74a882d62e4d6eb42e51fc0de495b74226bc90845` |
 | Stager SHA-256 | `49fad589b95e8ed3f9c2816691ceb2906a4fb91ebbd51584ce5ecc124f4c9abc` |
-| Reached our sensors | Apache path-traversal requests (CVE-2021-41773 family) from `202.160.70.69` (SparkTech LTD, AS215595, TW), 2026-11-15 07:33–10:58 UTC |
+| Reached my sensors | Apache path-traversal requests (CVE-2021-41773 family) from `202.160.70.69` (SparkTech LTD, AS215595, TW), 2026-11-15 07:33–10:58 UTC |
 | Stager host | `188.165.53.219:8080` (OVH SAS, AS16276, FR) — `/stager_lib.sh` (dead) |
 | Delivery CDN and control C2 | `cdn.876553.xyz`, port 443 (NXDOMAIN since 2026-11-23) |
 | Delivery URL | `https://cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/7e86f0a7-1f6f-4568-ace9-5569b17bb75d?a=<arch>` |
@@ -449,27 +449,27 @@ MalwareBazaar.
 Earlier revisions described this work as "static analysis only". That was not accurate. This is what was
 done:
 
-- **Sensor capture.** Both campaigns were recorded by our honeypot sensors, which also fetched the files the
+- **Sensor capture.** Both campaigns were recorded by my honeypot sensors, which also fetched the files the
   attackers pointed them at.
 - **Static analysis.** Strings, disassembly and decompilation of the x86-64 builds from both campaigns. The
   other four architectures were offered by the same delivery URLs and were not analysed.
 - **Lab run (2026-11-23).** The campaign-1 implant was run for about 20 seconds in an isolated virtual
   machine whose only network was a simulated internet. It never reached a real server. The simulator
   completed TLS but cannot speak the implant's protocol, so the implant only retried its connection.
-- **Liveness checks (2026-11-23).** From a disposable host we checked whether the campaign-1 domain and
+- **Liveness checks (2026-11-23).** From a disposable host I checked whether the campaign-1 domain and
   stager still answered. They did not.
-- **Contact with the live campaign-2 server (2026-11-28).** From a disposable host we downloaded the new
+- **Contact with the live campaign-2 server (2026-11-28).** From a disposable host I downloaded the new
   build from the campaign's delivery addresses, connected to its control endpoint, tested whether the kit's
   default access token was accepted, and sent the protocol's opening message. The server closed the
-  connection at that point and we went no further.
+  connection at that point and I went no further.
 
 Limits a reader should keep in mind:
 
 - Statements about what the implant does after it registers with a server come from the code, not from
   observation. No run ever completed the protocol handshake.
-- We have no capture of the implant's TLS handshake, so we publish no JA3 or JA4 value.
+- I have no capture of the implant's TLS handshake, so I publish no JA3 or JA4 value.
 - Infrastructure status was last checked on 2026-11-28.
-- The third-party findings under *Independent corroboration* are cited from a single post. We hold no
+- The third-party findings under *Independent corroboration* are cited from a single post. I hold no
   archived copy and have not verified its figures.
 
 ---
@@ -494,7 +494,7 @@ infrastructure.
     counts; the compiled-in strings indicate the developer's language, not the operator's; the campaign-2
     status is dated.
   - *Added:* the Fluentd naming note; a method and limits section listing every contact with live
-    infrastructure; the campaign-1 C2; how each campaign reached our sensors.
+    infrastructure; the campaign-1 C2; how each campaign reached my sensors.
 - **Revision 2 (2026-11-28).** Added the `dadian2026` campaign. Corrected the WebSocket gate: the token is
   in the URL query, not a header, and the Suricata rule for it was replaced.
 - **Revision 1 (2026-11-23).** Initial publication.

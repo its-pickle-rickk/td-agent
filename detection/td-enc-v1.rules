@@ -1,13 +1,13 @@
 # td-agent / td-enc-v1 — Suricata rules (revision 3, 2026-12-05).
 #
-# SCOPE: on the deployment we observed, td-agent's control channel is standard TLS 1.3
+# SCOPE: on the deployment I observed, td-agent's control channel is standard TLS 1.3
 # behind Cloudflare, so nothing inside the protocol is visible on the wire. These rules
 # therefore work from what IS visible:
 #   - DNS queries and TLS server names for the campaign domains,
 #   - the kit's cleartext-HTTP loader, telemetry and raw-IP delivery requests,
 #   - and, as hunt rules only, the protocol markers that would be visible in the
-#     plaintext tunnel mode or a deployment without TLS (neither seen in use by us).
-# We have no capture of the implant's TLS handshake, so there is no JA3/JA4 rule.
+#     plaintext tunnel mode or a deployment without TLS (neither seen in use by me).
+# I have no capture of the implant's TLS handshake, so there is no JA3/JA4 rule.
 #
 # Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
 #
@@ -19,7 +19,7 @@
 # warning on each rule. Sids 4200007-4200012 are new in revision 3.
 #
 # Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
-# That is a load test only. We have no captured traffic to replay, so none of these rules
+# That is a load test only. I have no captured traffic to replay, so none of these rules
 # has been seen to fire.
 
 # --- Campaign domains: DNS queries ---
@@ -62,7 +62,7 @@ alert http any any -> any any (msg:"td-agent wsGate upgrade with default gate to
     classtype:trojan-activity; sid:4200004; rev:2;)
 
 # --- Tokenised implant pull (reused path-secret in the URI) ---
-# The pulls we observed with this path-secret were HTTPS, so this fires only with TLS
+# The pulls I observed with this path-secret were HTTPS, so this fires only with TLS
 # inspection or against a cleartext deployment.
 alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path-secret)"; \
     flow:established,to_server; http.uri; content:"Q1fc8a9OCb7AsC6f"; content:"/dl/"; \
