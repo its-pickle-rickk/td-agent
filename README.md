@@ -1,40 +1,49 @@
-# td-agent: a novel Rust Linux RAT that hides in plain TLS
+# td-agent: a Rust Linux RAT that hides in plain TLS
 
-*Defensive threat-intelligence writeup of the "td-agent" / "TD" implant framework, from honeypot capture
-and static analysis (first published 2026-11-23, when the family was undocumented). Description and detection
-only — no decryptor or exploit code. Since independently corroborated from an exposed operator directory —
-see [Independent corroboration](#independent-corroboration).*
+*Phoenix A honeypot project. Defensive threat-intelligence writeup of the "td-agent" / "TD" implant kit,
+from honeypot capture, static analysis and a contained lab run. Description and detection only.*
 
-*Updated 2026-11-28 (v2): the kit resurfaced on fresh infrastructure under a new campaign tag
-(`dadian2026`) and is **active at time of writing**. This revision adds the new campaign, corrects two
-protocol details from v1 (the WebSocket gate mechanism and the app-layer crypto), and fixes one detection
-signature those corrections invalidate. See **Update — 2026-11-28** and the ⚠ notes below.*
+*First published 2026-11-23. Updated 2026-11-28 with a second campaign (`dadian2026`). Revision 3
+(2026-12-05) is a claim-by-claim re-check that withdrew several statements; see
+[Revision history](#revision-history).*
+
+> **Not Fluentd.** `td-agent` is also the long-standing package and service name of Treasure Data's Fluentd
+> log collector (renamed `fluent-package` in v5, with `td-agent` kept as a service alias). A `td-agent`
+> service, `/etc/td-agent` or `/var/log/td-agent` on a server is normally that legitimate software. The
+> implant described here uses the name for a hidden dotfile, `.td-agent`, started with a lone `--bypass`
+> argument, and leaves the `/tmp` files listed under *Indicators of compromise*. We do not know whether the
+> name was chosen as a disguise.
 
 ---
 
 ## TL;DR
 
-**td-agent** is a previously-undocumented, bespoke **Rust** Linux remote-access implant, first caught in the
-wild by a honeypot sensor on 2026-11-15 and seen again on fresh infrastructure on 2026-11-28. It is notable
-for three reasons:
+**td-agent** is a bespoke **Rust** Linux remote-access implant, captured by our honeypot sensors on
+2026-11-15 and again on fresh infrastructure on 2026-11-28. We found no public write-up of it when we first
+published, but we were not the first to see the file: VirusTotal received the campaign-1 implant on
+2026-11-07, eight days before our capture, and one engine already labelled it `Backdoor.Linux.TdTunnel`.
+It is notable for three reasons:
 
-1. **It hides inside standard TLS.** Unlike most custom RATs that roll their own transport cipher (and are
-   therefore JA3/JA4-fingerprintable on the wire and sinkholeable), td-agent runs its control channel over
-   **standard TLS 1.3** (`rustls`), typically **fronted by Cloudflare**. There is no bespoke *transport*
-   cipher to signature. Above TLS it adds a **thin application-layer AEAD record layer** keyed from the TLS
-   session (⚠ corrected in v2 — see `td-enc-v1`), which is what makes the control plane resist a plaintext
-   sensor/sinkhole even after TLS termination.
+1. **It hides inside standard TLS.** Many custom RATs use a home-made transport that a network sensor can
+   recognise by its bytes. td-agent runs its control channel over **standard TLS 1.3** (`rustls`), and in
+   the one campaign we could check, the server sat **behind Cloudflare**. There is no bespoke *transport*
+   to write a signature for. Like any TLS client it could still be fingerprinted by its handshake, but we
+   have no capture to publish a fingerprint from. Inside TLS it runs its own framed protocol, `td-enc-v1`,
+   which includes an encryption layer of its own. How that layer is keyed is something we did **not**
+   determine; an earlier revision of this report claimed otherwise (see `td-enc-v1` below).
 2. **It's a full access/pivot platform, not a bot.** Remote shell, file transfer, on-host HTTP server, port
    listeners, and tunnelling over four transports — not a DDoS/miner payload.
-3. **Its anti-analysis is evasion-by-stalling.** On detecting an analysis environment it does not exit or
-   crash (the usual tell); it keeps beaconing but silently withholds its operational stage, so a sandbox sees
-   a live-but-inert process.
+3. **It appears built to stall under analysis instead of quitting.** The code suggests that when it
+   suspects an analysis environment it keeps connecting but holds back its working stage, so a sandbox
+   would see a live but idle process. We read this from the code and never saw it happen.
 
-It was near-undetected at first capture, delivered by a short, disposable two-tier campaign off throwaway
-infrastructure. Builder artifacts in the binary indicate td-agent is one instance of a **reusable kit** — a
-prediction the 2026-11-28 resurgence confirmed exactly: new disposable infrastructure, new campaign tag,
-**byte-for-byte the same kit**. The host-, binary-, and protocol-level fingerprints below are the durable
-intelligence and recur across campaigns.
+Detection was low when we looked: 2 of 74 VirusTotal engines flagged the campaign-1 implant on 2026-11-17,
+and 17 of 72 flagged the campaign-2 build on 2026-11-28 (the full table is under *Indicators of
+compromise*). It was delivered by a short, disposable two-tier campaign off throwaway infrastructure.
+Builder artifacts in the binary indicate td-agent is one instance of a **reusable kit**, and the 2026-11-28
+campaign supports that: new infrastructure, a new campaign tag, and a rebuilt copy of the same code whose
+strings match the first build apart from its configuration. The host-, binary-, and protocol-level
+fingerprints below are the durable intelligence and recur across campaigns.
 
 ---
 
@@ -49,22 +58,23 @@ A strings-diff of the new x86-64 build against the original shows **the same kit
 no capability evolution.** Identical: `rustc 1.97.1`, the full crate stack (`rustls-0.23.44` +
 `chacha20poly1305` + `curve25519`), the entire command surface, the `td-enc-v1` protocol, the `@@TDHOST@@`
 builder placeholder, the `TD_PROJ`/`TD_IDSALT` configuration, and **the unchanged default gate token
-`ChangeMe_GateToken_9f3K`** (still an unmodified placeholder → still author-run). The only differences are the
+`ChangeMe_GateToken_9f3K`** (still the kit's unmodified placeholder). The only differences are the
 campaign tag, the hardcoded fallback infrastructure, and a ~154 KB size bump from a routine recompile.
 
-**This validates the v1 thesis directly.** The single durable artifact that survived the entire infrastructure
+The one artifact that survived the entire infrastructure
 rotation is the **reused URL path-secret `Q1fc8a9OCb7AsC6f`** — baked into the original delivery CDN
 (`cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/…`) *and* into the new campaign's delivery URL and C2 WebSocket
-endpoints. It is an **operator/kit fingerprint that outlives the disposable infrastructure**, exactly as v1
-predicted — and it is what let this campaign window be recognised on sight.
+endpoints. The same string is compiled into both implant builds. It outlives the disposable infrastructure
+and is what let us recognise the second campaign. We cannot tell whether it identifies this operator or is
+simply a kit default nobody changed, like the gate token.
 
 New campaign delivery is now the kit's **full three-way model** (confirming v1's inference from the original
 stager's *"no R2 fallback"* comment): try a primary raw-IP CDN → a Cloudflare-fronted `.xyz` domain → a
 **Cloudflare R2** object-storage bucket. The loader also fires an HTTP **telemetry beacon** reporting the
 victim hostname, architecture, and the download's HTTP status.
 
-> **This infrastructure is LIVE.** The `dadian2026` IOCs below are published as current threat intelligence;
-> operators monitor for their own exposure, so treat the disclosure timing accordingly.
+> **Status.** This infrastructure was live when we last checked, on 2026-11-28. We have not checked since,
+> so treat the `dadian2026` indicators below as recent, not as confirmed current.
 
 ---
 
@@ -77,7 +87,8 @@ domain-fronted CDN.
 
 **Campaign 2 (`dadian2026`, 2026-11-28):** a new loader was captured on the sensor and recognised by the
 reused path-secret; the new x86-64 implant was retrieved from the campaign's live infrastructure for
-static diff (static analysis only — the sample was never executed outside an isolated lab).
+comparison against the first build. Samples were only ever run inside an isolated lab; see
+*Method and limits* for exactly what was run and what contact was made with the operator's servers.
 
 ---
 
@@ -127,7 +138,7 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
   **`rustls-0.23.44`** with the **`oxitls-rustcrypto-provider`** backend; app-crypto crates
   `chacha20poly1305` + `curve25519`.
 - **Architecture coverage:** the loader offers five builds — `arm64`, `armv7`, `armv6`, `x86`, `x86-64` —
-  selected server-side by the `?a=<arch>` download parameter. The characterization in this writeup is of the
+  chosen by the loader, which passes it in the `?a=<arch>` download parameter. The characterization in this writeup is of the
   **x86-64** build (confirmed across both campaigns); the other four are offered by the same delivery URLs but
   were not individually analyzed.
 - **Launch:** requires the **`--bypass`** flag to enter bot mode; without it the process exits immediately.
@@ -146,27 +157,24 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
   upgrades to WebSocket with `HTTP 101`). TLS record encryption, key schedule, and X25519 key agreement are
   the stock TLS stack.
 
-- **⚠ Correction to v1 — there IS a thin application-layer AEAD record layer.** v1 stated the app protocol
-  "rides the TLS session keys" with "no bespoke application-layer cipher or KDF." That was **incomplete.**
-  Above the TLS session, each post-handshake app frame is an authenticated **"enc chunk"** carrying a
-  **16-byte authentication tag** (ChaCha20-Poly1305, per the binary's crate set), with the record key
-  **derived from the TLS session via the RFC 5705 keying-material exporter** rather than from a static
-  embedded key or a bespoke key agreement. Practical consequences:
-  - You **cannot enroll a sensor/sinkhole by speaking a plaintext `ENCSTART`** even after terminating TLS:
-    the server rejects any first app frame that is not a valid sealed record (observed as an immediate
-    WebSocket close against every plaintext first-frame attempt, in both `enc=0` and `enc=1` modes).
-  - Because the record key is **bound to the live TLS session** (not a static key in the binary), the layer
-    resists offline/static key recovery — there is no embedded key to lift from the sample.
+- **An encryption layer exists inside TLS; how it is keyed is not determined.** The binary's error
+  messages (`bad enc chunk`, `enc auth fail`), the `enc=<0|1>` switch on the WebSocket endpoint and its
+  cryptographic libraries show that protocol frames can be encrypted and authenticated above TLS. *(code)*
 
-  So td-enc-v1 rides TLS **for keying** but adds its own authenticated record framing on top. *The exact
-  key-derivation inputs and the seal/nonce/AAD construction are intentionally omitted from this public
-  document* — this writeup characterises the layer for defenders; it is not a decryptor.
+  **Withdrawn.** Revision 2 of this report said the key for that layer is derived from the TLS session
+  through the RFC 5705 exporter, and concluded that the protocol cannot be joined by a sensor even after TLS
+  is terminated. We found no code path supporting that. It was inferred from the probe described below, and
+  it could not work as described: a proxy that terminates TLS, as Cloudflare does, gives the implant and the
+  real server two different TLS sessions, and the `tcp` and `udp` transports have no TLS session at all.
 
-- **Handshake:** `ENCSTART` (client) → `ENCOK` (server), versioned on the wire as `ENCSTART1` / `ENCOK1` (the
-  `1` = protocol version `td-enc-v1`). `ENCSTART` carries a magic, a `u32` big-endian version, and a 32-byte
-  random nonce (replay/session binding — not a keying input). In the default `enc` mode the first app frame
-  must already be a valid AEAD record (above), so the cleartext `ENCSTART1` magic is visible on the wire
-  **only** in the plaintext tunnel mode.
+  **What the probe showed.** On 2026-11-28, after the access token was accepted, we sent the protocol's
+  opening message with the encryption switch both off and on. Each time the server closed the connection
+  without replying. We do not know why, and we draw no conclusion from it. *(probe)*
+
+- **Handshake:** the opening exchange uses the ASCII markers `ENCSTART1` (client) and `ENCOK1` (server);
+  the trailing `1` is part of the marker and matches the protocol name `td-enc-v1`. The opening message also
+  carries a 32-byte random value. These markers travel in cleartext only in the plaintext tunnel mode.
+  *(code)*
 - **Framing:** 4-byte big-endian length prefix + payload; error states `bad frame len` / `bad enc chunk` /
   `enc auth fail` / `no complete frame yet`.
 - **Opcodes are ASCII keyword tokens** (not opaque bytes): `HELLO`/`OK`, `EXEC`, `RESULT`, the shell family
@@ -177,18 +185,15 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
   (`TUNPLAIN` / `TD_TUNPLAIN`) also exists — in that mode the ASCII protocol tokens travel the wire **in
   cleartext**.
 
-- **⚠ Correction to v1 — the WebSocket gate is a URL-query token, not a header.** v1 described the gate token
-  as presented "on the upgrade" (implying a header). It is actually carried in the **WebSocket-upgrade URL
+- **The WebSocket gate is a token in the URL query.** It is carried in the **WebSocket-upgrade URL
   query string**: `GET /<path-secret>/wsGate?token=<token>&id=<botid>&enc=<0|1>`. An absent or wrong token is
   rejected with a WebSocket close code **1008 ("bad token")**; a correct token proceeds. **The kit default
-  `ChangeMe_GateToken_9f3K` is accepted** on the live `dadian2026` C2 (the operator never changed it),
-  consistent with an author-run deployment. *This correction changes the gate-token Suricata rule — see
-  Detection.*
+  `ChangeMe_GateToken_9f3K` is accepted** on the live `dadian2026` C2 (the operator never changed it). *(probe)*
 
 - **Correlation IOC:** the URL **path-secret is reused** across the delivery CDN and the C2 WebSocket
   endpoints, and **across campaigns and infrastructure** (`Q1fc8a9OCb7AsC6f` in both `0day-lib` and
-  `dadian2026`). One per-deployment secret links delivery to C2 and, when reused, links campaigns to each
-  other.
+  `dadian2026`). It links delivery to C2 and links these two campaigns to each other. Whether it is set per
+  operator or is a kit default is not known.
 
 ### Capabilities
 
@@ -205,32 +210,37 @@ dispatcher) includes:
 | `TUN` / `UDP` | TCP / UDP tunnelling and relay |
 | `RESULT` / `RECONN` / `BYE` | Result return / reconnect / teardown |
 
-### Anti-analysis — a stall-gate, not a kill-switch
+### Analysis-environment check (read from code, not observed)
 
 At startup the implant builds a list of indicator substrings — **`sandbox`, `malware`, `cuckoo`, `virus`,
-`sample`, `analys`** — and screens an environment buffer against them. Observed behaviour (lab detonation)
-and static control-flow (decompile) agree:
+`sample`, `analys`** — and compares something against them.
 
-- The **C2 beacon is not gated** — the implant connects to its C2 regardless of these indicators.
-- When an indicator **matches**, the implant does **not** exit. It increments a counter, delays, and
-  **loops** — withholding progression to its operational stage. When nothing matches, it proceeds normally.
-- The screen is **not** keyed on hostname/username/binary path (poisoning those in a lab A/B had no effect);
-  adjacent code reads `/sys/fs/cgroup`, indicating the detection is **container/cgroup-based**.
+- **What the code suggests.** On a match the implant does not exit. It counts, waits and loops, holding
+  back its working stage; with no match it carries on. *(code)*
+- **What we saw.** Nothing that confirms it. No lab run got further than trying to connect, so the effect
+  of the check has never been observed. A lab comparison between a clean machine name and one seeded with
+  the indicator words (hostname, user name and file path) showed identical connection attempts, which tells
+  us only that the implant tries to reach its server before the check matters. *(lab)*
+- **What is compared against the words is not known.** That same comparison shows it is not simply the
+  hostname, user name or binary path.
+- **Withdrawn.** Earlier revisions said the check is container- or cgroup-based, because cgroup file paths
+  sit near this code. The Rust standard library reads those same paths to count available CPUs, so their
+  presence is not evidence of container detection.
+- **No debugger check.** The implant ran normally under a system-call tracer in the lab. *(lab)*
 
-The design intent is to present as **alive-but-inert** under analysis — avoiding the obvious tell of
-exiting-on-detection while still wasting analyst time. **Note:** td-agent has *no* ptrace/debugger
-anti-analysis — it runs fully under a tracer.
+### Persistence
 
-### Persistence — a crontab watchdog
-
-Persistence is a **crontab watchdog**: an `@reboot` entry plus a periodic cron job that scans
-`/proc/[0-9]*/cmdline` for a running `--bypass` process and relaunches the implant if none is found. The
-strings backing this — `watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass` — are all present in
-the analyzed sample, and the campaign-1 stager installed exactly such a `*/3` cron.
-
-In a short lab detonation with **no** live C2, this heavier persistence was **not yet installed** — only the
-run-lock (`/tmp/.td-agent.lock`) and the cached bot UUID (`/tmp/.dsync_rs.cache`) appeared — indicating the
-watchdog crontab is written **post-registration**, once the implant completes a live C2 handshake.
+- **Observed: the stager's cron job.** The campaign-1 stager installed a cron entry that runs every three
+  minutes, checks whether any process with a `--bypass` argument is running, and restarts the dropped
+  binary with `--bypass` if not. It replaces the user's whole crontab instead of adding to it, so existing
+  entries are lost, which is itself a sign of compromise. *(sensor)*
+- **Not observed: the implant's own watchdog.** The binary contains strings that point to a watchdog of
+  its own (`watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass`). We never saw it install
+  anything: a 20-second lab run left only the run lock (`/tmp/.td-agent.lock`) and the cached bot ID
+  (`/tmp/.dsync_rs.cache`). *(code, lab)*
+- **Withdrawn.** Earlier revisions said the implant writes its crontab after registering with a server.
+  That was a guess from its absence in the lab run. A run that short, or persistence simply being the
+  stager's job, would explain the absence equally well.
 
 ---
 
@@ -238,8 +248,9 @@ watchdog crontab is written **post-registration**, once the implant completes a 
 
 Behavioural, not vendor attribution. Two concrete indicators:
 
-- **The operator's working language is Chinese.** The implant's internal status/error/log messages are
-  Chinese. A sample, verbatim, with translations:
+- **The developer's working language is Chinese.** The implant's internal status, error and log messages
+  are Chinese. That describes whoever wrote the kit, not necessarily whoever runs it. A sample, verbatim,
+  with translations:
 
   | String (verbatim) | Translation |
   | :--- | :--- |
@@ -307,82 +318,41 @@ Because td-agent rides stock TLS (usually behind Cloudflare), payload-inspection
 its **plaintext** tunnel mode, its **cleartext loader/telemetry HTTP**, and the **static binary**. The most
 durable detection is host- and binary-based.
 
-### YARA (static binary)
+### YARA
 
-```yara
-rule td_agent_rust_rat
-{
-    meta:
-        description = "td-agent / TD framework Rust Linux RAT (td-enc-v1)"
-        reference   = "defensive threat-intel; campaigns 0day-lib, dadian2026"
-    strings:
-        $p1 = "td-enc-v1" ascii
-        $p2 = "ENCSTART1" ascii
-        $p3 = "ENCOK1" ascii
-        $g  = "ChangeMe_GateToken" ascii        // kit default; match prefix
-        $t1 = "TD_TUNPROTO" ascii
-        $t2 = "TD_WSGATE" ascii
-        $t3 = "TD_IDSALT" ascii
-        $tpl = "@@TDHOST@@" ascii                // builder template placeholder
-        $a1 = ".td-agent.lock" ascii
-        $a2 = ".dsync_rs.cache" ascii
-    condition:
-        uint32(0) == 0x464c457f and             // ELF
-        (
-            ( $p1 and 2 of ($p2,$p3,$g,$tpl) ) or
-            ( 4 of ($t1,$t2,$t3,$a1,$a2) )
-        )
-}
-```
+Rules are in [`detection/td-agent.yar`](detection/td-agent.yar).
 
-The reused path-secret is a high-confidence cross-campaign hunt term in network logs and binaries:
+| Rule | What it matches | Status |
+| :--- | :--- | :--- |
+| `td_agent_rust_rat` | The Linux implant (ELF), by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches the x86-64 implants from both campaigns and not the stager or loader scripts |
+| `td_agent_path_secret` | The reused URL path-secret, in any file | Hunt rule. Matches both implants, the stager and the loader, and also any log or document containing the string |
 
-```yara
-rule td_agent_path_secret
-{
-    meta:
-        description = "td-agent reused per-operator URL path-secret (delivery + C2 WS), survives infra rotation"
-    strings:
-        $s = "Q1fc8a9OCb7AsC6f" ascii
-    condition:
-        $s
-}
-```
+The first rule covers Linux builds only. Third-party reporting mentions Windows and PHP stagers, which we
+have not seen and do not cover.
 
 ### Suricata
 
-```
-# cleartext td-enc-v1 (plaintext tunnel mode / non-TLS deployments only)
-alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
-    flow:established,to_server; content:"ENCSTART"; depth:16; \
-    classtype:trojan-activity; sid:4200001; rev:1;)
+Rules are in [`detection/td-enc-v1.rules`](detection/td-enc-v1.rules).
 
-alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK)"; \
-    flow:established,to_client; content:"ENCOK"; depth:16; \
-    classtype:trojan-activity; sid:4200002; rev:1;)
+| SID | What it matches |
+| :--- | :--- |
+| 4200008, 4200009 | DNS lookups for the two campaign domains |
+| 4200010, 4200011, 4200012 | TLS connections naming the two campaign domains or the R2 fallback bucket |
+| 4200007 | The cleartext raw-IP implant download (`/srv/agent-linux-…`) |
+| 4200005 | The loader's cleartext telemetry beacon |
+| 4200004 | A WebSocket upgrade carrying the kit's default gate token (visible only without TLS, or with TLS inspection) |
+| 4200006 | An implant download carrying the path-secret (same visibility limit) |
+| 4200001, 4200002 | Hunt rules for the protocol's opening markers |
 
-# ⚠ v2 FIX: the gate token is in the wsGate URL QUERY, not an HTTP header.
-# (v1 sid:4200003 matched http.header and would NOT have fired.)
-alert http any any -> any any (msg:"td-agent wsGate upgrade with default gate token"; \
-    flow:established,to_server; content:"/wsGate"; http.uri; \
-    content:"token=ChangeMe_GateToken"; http.uri; \
-    classtype:trojan-activity; sid:4200004; rev:1;)
+Revision 3 corrected the order of the buffer keyword in the three older HTTP rules, which previously loaded
+with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
+fires on the delivery legs was wrong: those downloads were HTTPS.
 
-# dadian2026 cleartext loader telemetry beacon (raw-IP HTTP)
-alert http any any -> any any (msg:"td-agent dadian2026 loader telemetry beacon"; \
-    flow:established,to_server; content:"/d2?h="; http.uri; \
-    content:"&s=c2_"; http.uri; classtype:trojan-activity; sid:4200005; rev:1;)
-
-# tokenised binary pull (path-secret in URI; fires on CDN/.xyz legs, not Cloudflare-opaque TLS)
-alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path-secret)"; \
-    flow:established,to_server; content:"Q1fc8a9OCb7AsC6f"; http.uri; \
-    content:"/dl/"; http.uri; classtype:trojan-activity; sid:4200006; rev:1;)
-```
-
-> **Note on the handshake rules (4200001/4200002):** in the default `enc` mode the first app frame is an AEAD
-> "enc chunk", so the cleartext `ENCSTART1`/`ENCOK1` magics are **not** on the wire — these fire only against
-> plaintext-tunnel (`TUNPLAIN`) or non-TLS deployments. Over the usual Cloudflare-fronted TLS, rely on the
-> host, binary, and cleartext-HTTP (loader/telemetry) signatures instead.
+> **Note on the handshake rules (4200001/4200002):** on the deployment we observed the whole protocol is
+> inside TLS, so the `ENCSTART1`/`ENCOK1` markers are **not** visible on the wire. These two rules can fire
+> only against the plaintext tunnel mode (`TUNPLAIN`) or a deployment without TLS, neither of which we have
+> seen in use. Treat them as hunt rules, and rely on the host, binary and cleartext-HTTP (loader and
+> telemetry) signatures first.
 
 ### Host / behavioural
 
@@ -390,24 +360,44 @@ alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path
   `ag_dbg.log`.
 - A binary named `.td-agent` dropped into any of `/var/tmp`, `/dev/shm`, `$HOME`, `/run/user/<uid>`, `/tmp`,
   invoked with a lone **`--bypass`** argument.
-- A **crontab watchdog** — a periodic cron job (campaign 1 used `*/3`) plus an `@reboot` entry — that scans
-  `/proc/[0-9]*/cmdline` for a `--bypass` process and relaunches the implant if none is running.
+- A cron entry running every three minutes that looks for a process with a `--bypass` argument and
+  restarts a hidden binary if none is found, in a crontab whose earlier entries have disappeared (the
+  campaign-1 stager replaces the whole crontab). An `@reboot` entry is suggested by strings in the implant
+  but was not observed.
 - Unexpected on-host HTTP listener or outbound tunnels from a server process.
-- TLS client fingerprint (JA3/JA4) consistent with `rustls-0.23.44` from a non-browser Linux process.
-- **The beacon is not suppressed in a sandbox** — network monitoring catches td-agent even where its
-  stall-gate hides its on-host behaviour. To observe full behaviour in a lab, detonate somewhere that does
-  **not** look containerised (the evasion is cgroup/container-keyed) and provide a live or emulated C2.
+- A non-browser Linux process holding a long-lived TLS 1.3 WebSocket connection to a recently registered
+  domain. We have no handshake capture, so we publish no JA3 or JA4 value.
+- **The implant tries to reach its server before any analysis check matters**, so network monitoring sees
+  it even in a sandbox. That much was observed in the lab.
+- **Do not alert on the name alone.** A `td-agent` service, `/etc/td-agent` and `/var/log/td-agent` belong
+  to the legitimate Fluentd package. The implant is a hidden dotfile, `.td-agent`, in a temporary or home
+  directory.
 
 ---
 
 ## Indicators of compromise
 
-### Campaign 2 — `dadian2026` (LIVE as of 2026-11-28)
+### Detection at the time we looked (VirusTotal)
+
+| Sample | Detections | Date of reading |
+| :--- | :--- | :--- |
+| Campaign-1 implant `babd6404…` | 2 of 74 | 2026-11-17 |
+| Campaign-1 stager `49fad589…` | 10 of 74 | 2026-11-17 |
+| Campaign-2 implant `d417b32f…` | 17 of 72 | 2026-11-28 |
+| Campaign-2 loader `df92029c…` | 2 of 72 | 2026-11-28 |
+
+VirusTotal first received the campaign-1 implant on 2026-11-07, eight days before our capture. One of the
+two engines flagging it on 2026-11-17 used the label `Backdoor.Linux.TdTunnel`. All four samples are on
+MalwareBazaar.
+
+### Campaign 2 — `dadian2026` (live when last checked, 2026-11-28)
 
 | Type | Value |
 | :--- | :--- |
 | Implant SHA-256 (x86-64) | `d417b32fa0969341f3896d58b986034a23d87ddac078f3fe486817a0b695565b` |
 | Loader SHA-256 | `df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352` |
+| Reached our sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
+| Loader URL | `http://149.104.111.71/stg6.sh` |
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
 | Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}` |
 | Telemetry beacon | `http://149.104.111.71/d2?h=<hostname>&m=<arch>&s=c2_<httpcode>` |
@@ -422,9 +412,9 @@ alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path
 | :--- | :--- |
 | Implant SHA-256 | `babd64048ff87611dfa55af74a882d62e4d6eb42e51fc0de495b74226bc90845` |
 | Stager SHA-256 | `49fad589b95e8ed3f9c2816691ceb2906a4fb91ebbd51584ce5ecc124f4c9abc` |
-| Sprayer IP | `202.160.70.69` (SparkTech LTD, AS215595, TW) |
+| Reached our sensors | Apache path-traversal requests (CVE-2021-41773 family) from `202.160.70.69` (SparkTech LTD, AS215595, TW), 2026-11-15 07:33–10:58 UTC |
 | Stager host | `188.165.53.219:8080` (OVH SAS, AS16276, FR) — `/stager_lib.sh` (dead) |
-| Delivery CDN | `cdn.876553.xyz` (NXDOMAIN) |
+| Delivery CDN and control C2 | `cdn.876553.xyz`, port 443 (NXDOMAIN since 2026-11-23) |
 | Delivery URL | `https://cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/7e86f0a7-1f6f-4568-ace9-5569b17bb75d?a=<arch>` |
 | Campaign ID | `TD_PROJ=0day-lib` |
 
@@ -441,14 +431,62 @@ alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path
 
 ---
 
+## Method and limits
+
+Earlier revisions described this work as "static analysis only". That was not accurate. This is what was
+done:
+
+- **Sensor capture.** Both campaigns were recorded by our honeypot sensors, which also fetched the files the
+  attackers pointed them at.
+- **Static analysis.** Strings, disassembly and decompilation of the x86-64 builds from both campaigns. The
+  other four architectures were offered by the same delivery URLs and were not analysed.
+- **Lab run (2026-11-23).** The campaign-1 implant was run for about 20 seconds in an isolated virtual
+  machine whose only network was a simulated internet. It never reached a real server. The simulator
+  completed TLS but cannot speak the implant's protocol, so the implant only retried its connection.
+- **Liveness checks (2026-11-23).** From a disposable host we checked whether the campaign-1 domain and
+  stager still answered. They did not.
+- **Contact with the live campaign-2 server (2026-11-28).** From a disposable host we downloaded the new
+  build from the campaign's delivery addresses, connected to its control endpoint, tested whether the kit's
+  default access token was accepted, and sent the protocol's opening message. The server closed the
+  connection at that point and we went no further.
+
+Limits a reader should keep in mind:
+
+- Statements about what the implant does after it registers with a server come from the code, not from
+  observation. No run ever completed the protocol handshake.
+- We have no capture of the implant's TLS handshake, so we publish no JA3 or JA4 value.
+- Infrastructure status was last checked on 2026-11-28.
+- The third-party findings under *Independent corroboration* are cited from a single post. We hold no
+  archived copy and have not verified its figures.
+
+---
+
 ## Status
 
-td-agent is a **reusable kit and currently active.** Campaign 1 (`0day-lib`) infrastructure is dead; Campaign
-2 (`dadian2026`) is live at time of writing. The host-, binary-, and protocol-level fingerprints — above all
+td-agent is a **reusable kit**. Campaign 1 (`0day-lib`) infrastructure is dead; campaign 2 (`dadian2026`)
+was live when last checked on 2026-11-28. The host-, binary-, and protocol-level fingerprints — above all
 the **reused path-secret**, the `@@TDHOST@@`/`ChangeMe_GateToken_9f3K` kit defaults, and the `td-enc-v1`
 markers — are the durable intelligence and are expected to recur under further campaign names and fresh
 infrastructure.
 
-*SHA-256 samples can be submitted to MalwareBazaar for tracking. This document characterises td-agent and its
-protocol for defenders; it contains no decryptor, key-derivation recipe, exploit, or offensive tooling. The
-td-enc-v1 application-layer record cipher is described but intentionally not reproduced.*
+## Revision history
+
+- **Revision 3 (2026-12-05).** A claim-by-claim re-check against the samples, the lab record and the sensor
+  records.
+  - *Withdrawn:* that the protocol's encryption key is derived from the TLS session, and the conclusion
+    that a sensor cannot join the protocol; that the analysis check is container-based; that the implant
+    writes its crontab after registering; that this work was "static analysis only"; that the second build
+    was "byte-for-byte" the same; that an unchanged default token shows the author runs the campaigns.
+  - *Corrected:* "first caught in the wild" and "near-undetected" are replaced by the VirusTotal dates and
+    counts; the compiled-in strings indicate the developer's language, not the operator's; the campaign-2
+    status is dated.
+  - *Added:* the Fluentd naming note; a method and limits section listing every contact with live
+    infrastructure; the campaign-1 C2; how each campaign reached our sensors.
+- **Revision 2 (2026-11-28).** Added the `dadian2026` campaign. Corrected the WebSocket gate: the token is
+  in the URL query, not a header, and the Suricata rule for it was replaced.
+- **Revision 1 (2026-11-23).** Initial publication.
+
+---
+
+*All four samples are on MalwareBazaar. This document characterises td-agent and its protocol for defenders;
+it contains no exploit or offensive tooling.*

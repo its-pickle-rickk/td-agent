@@ -1,20 +1,70 @@
-# td-agent / td-enc-v1 — Suricata rules.
+# td-agent / td-enc-v1 — Suricata rules (revision 3, 2026-12-05).
 #
-# NOTE ON SCOPE: td-agent's control channel normally runs over standard TLS 1.3,
-# usually behind Cloudflare, where these application-layer tokens are encrypted and
-# NOT visible on the wire. The content matches below fire against:
-#   - td-agent's PLAINTEXT tunnel mode (TUNPLAIN / TD_TUNPROTO in {tcp,udp}) and
-#     other non-TLS deployments (handshake rules), and
-#   - the kit's CLEARTEXT-HTTP loader/telemetry/delivery legs (http rules), which
-#     are visible even when the C2 control channel is TLS.
-# For the TLS control channel, rely on the YARA/host IOCs and a JA3/JA4 fingerprint
-# of the rustls-0.23.44 client.
+# SCOPE: on the deployment we observed, td-agent's control channel is standard TLS 1.3
+# behind Cloudflare, so nothing inside the protocol is visible on the wire. These rules
+# therefore work from what IS visible:
+#   - DNS queries and TLS server names for the campaign domains,
+#   - the kit's cleartext-HTTP loader, telemetry and raw-IP delivery requests,
+#   - and, as hunt rules only, the protocol markers that would be visible in the
+#     plaintext tunnel mode or a deployment without TLS (neither seen in use by us).
+# We have no capture of the implant's TLS handshake, so there is no JA3/JA4 rule.
 #
-# SIDs are in a placeholder range (4200000+) — renumber for your ruleset.
-# sid:4200003 (v1) is RETIRED: it matched the gate token in http.header, but the
-# token actually rides the wsGate URL QUERY, so it never fired. Replaced by 4200004.
+# Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
+#
+# SIDs are in a placeholder range (4200000+); renumber for your ruleset.
+# sid 4200003 (v1) is RETIRED: it looked for the gate token in an HTTP header, but the
+# token is in the wsGate URL query.
+# Revision 3 fixed the HTTP rules (4200004-4200006): the http.uri buffer keyword now comes
+# before the content it applies to. The earlier form loaded with a "duplicate instance"
+# warning on each rule. Sids 4200007-4200012 are new in revision 3.
 
-# --- Handshake magics (plaintext tunnel mode / non-TLS deployments only) ---
+# --- Campaign domains: DNS queries ---
+alert dns any any -> any any (msg:"td-agent dadian2026 domain lookup (123872.xyz)"; \
+    dns.query; content:"123872.xyz"; nocase; endswith; \
+    classtype:trojan-activity; sid:4200008; rev:1;)
+
+alert dns any any -> any any (msg:"td-agent 0day-lib domain lookup (876553.xyz)"; \
+    dns.query; content:"876553.xyz"; nocase; endswith; \
+    classtype:trojan-activity; sid:4200009; rev:1;)
+
+# --- Campaign domains: TLS server name ---
+alert tls any any -> any any (msg:"td-agent dadian2026 TLS server name (123872.xyz)"; \
+    tls.sni; content:"123872.xyz"; nocase; endswith; \
+    classtype:trojan-activity; sid:4200010; rev:1;)
+
+alert tls any any -> any any (msg:"td-agent 0day-lib TLS server name (876553.xyz)"; \
+    tls.sni; content:"876553.xyz"; nocase; endswith; \
+    classtype:trojan-activity; sid:4200011; rev:1;)
+
+alert tls any any -> any any (msg:"td-agent dadian2026 R2 fallback bucket"; \
+    tls.sni; content:"pub-9f713b44098e49fc88246a955a24dd58.r2.dev"; nocase; \
+    classtype:trojan-activity; sid:4200012; rev:1;)
+
+# --- Cleartext raw-IP implant pull (dadian2026 primary delivery leg) ---
+alert http any any -> any any (msg:"td-agent cleartext implant pull (/srv/agent-linux-)"; \
+    flow:established,to_server; http.uri; content:"/srv/agent-linux-"; \
+    classtype:trojan-activity; sid:4200007; rev:1;)
+
+# --- dadian2026 cleartext loader telemetry beacon (raw-IP HTTP) ---
+alert http any any -> any any (msg:"td-agent dadian2026 loader telemetry beacon"; \
+    flow:established,to_server; http.uri; content:"/d2?h="; content:"&s=c2_"; \
+    classtype:trojan-activity; sid:4200005; rev:2;)
+
+# --- wsGate upgrade carrying the kit's default gate token ---
+# Visible only where the WebSocket upgrade is not inside TLS, or with TLS inspection.
+alert http any any -> any any (msg:"td-agent wsGate upgrade with default gate token"; \
+    flow:established,to_server; http.uri; content:"/wsGate"; \
+    content:"token=ChangeMe_GateToken"; \
+    classtype:trojan-activity; sid:4200004; rev:2;)
+
+# --- Tokenised implant pull (reused path-secret in the URI) ---
+# The pulls we observed with this path-secret were HTTPS, so this fires only with TLS
+# inspection or against a cleartext deployment.
+alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path-secret)"; \
+    flow:established,to_server; http.uri; content:"Q1fc8a9OCb7AsC6f"; content:"/dl/"; \
+    classtype:trojan-activity; sid:4200006; rev:2;)
+
+# --- HUNT RULES: protocol markers (plaintext tunnel mode / no-TLS deployments only) ---
 alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
     flow:established,to_server; content:"ENCSTART"; depth:16; \
     classtype:trojan-activity; sid:4200001; rev:1;)
@@ -22,19 +72,3 @@ alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
 alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK)"; \
     flow:established,to_client; content:"ENCOK"; depth:16; \
     classtype:trojan-activity; sid:4200002; rev:1;)
-
-# --- wsGate upgrade carrying the default gate token (v2 FIX: URL query, not header) ---
-alert http any any -> any any (msg:"td-agent wsGate upgrade with default gate token"; \
-    flow:established,to_server; content:"/wsGate"; http.uri; \
-    content:"token=ChangeMe_GateToken"; http.uri; \
-    classtype:trojan-activity; sid:4200004; rev:1;)
-
-# --- dadian2026 cleartext loader telemetry beacon (raw-IP HTTP) ---
-alert http any any -> any any (msg:"td-agent dadian2026 loader telemetry beacon"; \
-    flow:established,to_server; content:"/d2?h="; http.uri; \
-    content:"&s=c2_"; http.uri; classtype:trojan-activity; sid:4200005; rev:1;)
-
-# --- Tokenised binary pull (reused path-secret in URI; CDN/.xyz legs, not Cloudflare-opaque TLS) ---
-alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path-secret)"; \
-    flow:established,to_server; content:"Q1fc8a9OCb7AsC6f"; http.uri; \
-    content:"/dl/"; http.uri; classtype:trojan-activity; sid:4200006; rev:1;)

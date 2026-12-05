@@ -1,7 +1,13 @@
 /*
  * td-agent / TD framework — Rust Linux RAT (td-enc-v1).
- * Campaigns: "0day-lib" (2026-11-15), "dadian2026" (2026-11-28, active at time of writing).
- * Static detection for the implant ELF. Defensive threat-intel; no offensive use.
+ * Campaigns: "0day-lib" (2026-11-15), "dadian2026" (2026-11-28).
+ * Static detection for the Linux implant ELF. Other platforms reported by third parties are
+ * not covered. Defensive threat-intel; no offensive use.
+ *
+ * Validated 2026-12-05: both rules compile cleanly. td_agent_rust_rat matches the x86-64
+ * implants from both campaigns and does not match the stager or loader scripts.
+ *
+ * Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
  */
 rule td_agent_rust_rat
 {
@@ -9,7 +15,7 @@ rule td_agent_rust_rat
         description = "td-agent / TD framework Rust Linux RAT (td-enc-v1)"
         reference   = "https://github.com/its-pickle-rickk/td-agent"
         malware     = "td-agent"
-        tlp         = "white"
+        tlp         = "CLEAR"
     strings:
         $p1 = "td-enc-v1" ascii
         $p2 = "ENCSTART1" ascii
@@ -30,17 +36,19 @@ rule td_agent_rust_rat
 }
 
 /*
- * The reused per-operator URL path-secret links delivery infrastructure to C2 and
- * survives infrastructure rotation across campaigns (seen in both 0day-lib and
- * dadian2026). High-confidence cross-campaign hunt term in binaries and network logs.
+ * HUNT RULE. The URL path-secret is compiled into both implant builds and appears in the
+ * stager, the loader and the delivery URLs. It links delivery infrastructure to C2 and
+ * survived an infrastructure rotation (seen in both 0day-lib and dadian2026). Whether it is
+ * set per operator or is a kit default is not known. This rule has no file-type gate: it also
+ * matches the scripts, logs containing the string, and this repository's own files.
  */
 rule td_agent_path_secret
 {
     meta:
-        description = "td-agent reused per-operator URL path-secret (delivery + C2 WS), survives infra rotation"
+        description = "td-agent reused URL path-secret (delivery + C2 WS), survives infra rotation; hunt rule"
         reference   = "https://github.com/its-pickle-rickk/td-agent"
         malware     = "td-agent"
-        tlp         = "white"
+        tlp         = "CLEAR"
     strings:
         $s = "Q1fc8a9OCb7AsC6f" ascii
     condition:
