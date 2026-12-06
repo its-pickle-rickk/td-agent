@@ -407,7 +407,7 @@ All 12 rules load in Suricata 7.0.3 with no errors or warnings. Seen to fire in 
 
 That loader run also exposed a gap, now fixed: sid 4200007 required a hyphen after `agent-linux`, but the
 x86-64 build is fetched as plain `/srv/agent-linux` with no architecture suffix, so the rule missed the most
-common server architecture. The corrected rule has not been re-run yet. The remaining rules have not been
+common server architecture. The corrected rule fires on the same capture. The remaining rules have not been
 seen to fire: the campaign-1 domain rules (that infrastructure is dead), the telemetry beacon (the loader
 exits before sending it when its download fails), and the rules that need TLS inspection.
 
@@ -464,7 +464,7 @@ MalwareBazaar.
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
 | Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux` (x86-64) and `…/srv/agent-linux-{arm64,armv7,armv6,x86}` |
 | Telemetry beacon | `http://149.104.111.71/d2?h=<hostname>&m=<arch>&s=c2_<httpcode>` |
-| Delivery URL (.xyz) | `https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=<arch>` |
+| Delivery URL (.xyz) | `https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=<arch>` (the loader omits `?a=` on x86-64) |
 | R2 fallback | `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux[-<arch>]` |
 | Gate (URL query) | `?token=ChangeMe_GateToken_9f3K&id=<botid>&enc=<0\|1>` |
 | Campaign ID | `TD_PROJ=dadian2026` |

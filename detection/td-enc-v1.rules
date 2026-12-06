@@ -26,8 +26,8 @@
 # Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
 # Seen to fire in the lab: 4200013 on all 25 control connections of a 10-minute implant
 # run; 4200008, 4200010 and 4200012 when the campaign-2 loader ran against a simulated
-# internet. Sid 4200007 was corrected after that run and has not been re-run. The rest
-# have not been seen to fire.
+# internet; 4200007 (rev 2) on the raw-IP download in the same capture. The rest have
+# not been seen to fire.
 # The published ClientHello capture will not trigger alerts: it holds bare handshake frames
 # without the TCP setup, which Suricata needs before it parses TLS.
 
