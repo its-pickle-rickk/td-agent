@@ -1,4 +1,4 @@
-# td-agent / td-enc-v1 — Suricata rules (revision 3, 2026-12-05).
+# td-agent / td-enc-v1 — Suricata rules (revision 4, 2026-12-05).
 #
 # SCOPE: on the deployment I observed, td-agent's control channel is standard TLS 1.3
 # behind Cloudflare, so nothing inside the protocol is visible on the wire. These rules
@@ -6,8 +6,13 @@
 #   - DNS queries and TLS server names for the campaign domains,
 #   - the kit's cleartext-HTTP loader, telemetry and raw-IP delivery requests,
 #   - and, as hunt rules only, the protocol markers that would be visible in the
-#     plaintext tunnel mode or a deployment without TLS (neither seen in use by me).
-# I have no capture of the implant's TLS handshake, so there is no JA3/JA4 rule.
+#     clear only behind TLS inspection or on a deployment without TLS. In the lab the
+#     implant used TLS in every mode, including tcp with the plaintext switch set.
+# The implant's own TLS handshake gives one more signal: it sends the server name
+# td-gate.local on every control connection (sid 4200013). Its JA4 is stable
+# (t13d101000_61a7ad8aa9b6_09394ecdfecc); its JA3 is not, because its TLS library randomises
+# extension order per connection, so there is deliberately no JA3 rule. A sanitized capture
+# is in detection/td_agent_clienthello.pcap.
 #
 # Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
 #
@@ -18,9 +23,16 @@
 # before the content it applies to. The earlier form loaded with a "duplicate instance"
 # warning on each rule. Sids 4200007-4200012 are new in revision 3.
 #
-# Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
-# That is a load test only. I have no captured traffic to replay, so none of these rules
-# has been seen to fire.
+# Tested 2026-12-05 with Suricata 7.0.3: the 12 rules from revision 3 load with no errors or
+# warnings (sid 4200013 was added afterwards).
+# That is a load test only. Apart from the ClientHello capture, I have no captured traffic
+# to replay, so most of these rules have not been seen to fire.
+
+# --- The implant's control channel: TLS server name (any destination, any port) ---
+# New in revision 4, from a lab capture of both builds. Not yet load-tested.
+alert tls any any -> any any (msg:"td-agent C2 TLS server name td-gate.local"; \
+    tls.sni; content:"td-gate.local"; nocase; endswith; \
+    classtype:trojan-activity; sid:4200013; rev:1;)
 
 # --- Campaign domains: DNS queries ---
 alert dns any any -> any any (msg:"td-agent dadian2026 domain lookup (123872.xyz)"; \

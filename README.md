@@ -3,8 +3,8 @@
 *Phoenix A honeypot project. Defensive threat-intelligence writeup of the "td-agent" / "TD" implant kit,
 from honeypot capture, static analysis and a contained lab run. Description and detection only.*
 
-*First published 2026-11-23. Updated 2026-11-28 with a second campaign (`dadian2026`). Revision 3
-(2026-12-05) is a claim-by-claim re-check that withdrew several statements; see
+*First published 2026-11-23. Updated 2026-11-28 with a second campaign (`dadian2026`). Revision 4
+(2026-12-05) adds lab results: a TLS fingerprint, the full command set and the relay mode; see
 [Revision history](#revision-history).*
 
 > **Not Fluentd.** `td-agent` is also the long-standing package and service name of Treasure Data's Fluentd
@@ -173,7 +173,8 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 
 - **Handshake:** the opening exchange uses the ASCII markers `ENCSTART1` (client) and `ENCOK1` (server);
   the trailing `1` is part of the marker and matches the protocol name `td-enc-v1`. The opening message also
-  carries a 32-byte random value. These markers travel in cleartext only in the plaintext tunnel mode.
+  carries a 32-byte random value. In the lab the implant wrapped its connection in TLS in every mode I tried, so I never saw these markers in
+  cleartext.
   *(code)*
 - **Framing:** 4-byte big-endian length prefix + payload; error states `bad frame len` / `bad enc chunk` /
   `enc auth fail` / `no complete frame yet`.
@@ -181,9 +182,9 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
   `SHSTART`/`SHSIZE`/`SHDATA`/`SHEND`/`SHCLOSED`, `UDP`, the tunnel family `TUN`/`TUNOK`/`TUNPING`/`TUNPLAIN`,
   `RECONN`, `BYE`.
 - **Transports:** four are selectable via `TD_TUNPROTO` — `tls`, `ws`, `tcp`, `udp`. In WebSocket mode the
-  endpoints are `/<path-secret>/wsGate` and `/<path-secret>/wsTunnel`. A **plaintext tunnel mode**
-  (`TUNPLAIN` / `TD_TUNPLAIN`) also exists — in that mode the ASCII protocol tokens travel the wire **in
-  cleartext**.
+  endpoints are `/<path-secret>/wsGate` and `/<path-secret>/wsTunnel`. A switch called `TUNPLAIN`
+  (`TD_TUNPLAIN`) also exists. In the lab, setting it together with the `tcp` transport still produced a TLS
+  handshake, so it appears to turn off the protocol's inner encryption, not the TLS wrapper. *(lab)*
 
 - **The WebSocket gate is a token in the URL query.** It is carried in the **WebSocket-upgrade URL
   query string**: `GET /<path-secret>/wsGate?token=<token>&id=<botid>&enc=<0|1>`. An absent or wrong token is
@@ -202,22 +203,28 @@ dispatcher) includes:
 
 | Commands | What they do | Basis |
 | :--- | :--- | :--- |
-| `EXEC`, `RESULT` | Run a command and return its output | Supported by code and strings |
-| `SHSTART`/`SHSIZE`/`SHDATA`/`SHEND`/`SHCLOSED` | Interactive terminal session, with window resizing | Supported by code and strings |
-| `TUN`, `UDP` | Tunnel and relay TCP and UDP traffic through the host | Supported by code and strings |
-| `HELLO`, `RECONN`, `BYE` | Register, reconnect and disconnect | Supported by code and strings |
-| `UPLOAD` / `DELETE` / `LIST` | Presumably file write, delete and directory listing | Name only |
-| `LISTEN` | Presumably opens a listener on the host | Name only |
-| `HTTPD` / `UNHTTPD` | Presumably starts and stops a web server on the host | Name only |
+| `EXEC`, `RESULT` | Run a command and return its output | Confirmed from code and strings |
+| `SHSTART`/`SHSIZE`/`SHDATA`/`SHEND` | Interactive terminal session (`/bin/sh -i`), with window resizing | Confirmed |
+| `UPLOAD` | Write a file to the victim (operator → victim) | Confirmed from error strings |
+| `DOWNLOAD` | Read a file from the victim back to the operator | Confirmed from error strings |
+| `DELETE`, `LIST` | Delete a file, list a directory | Confirmed from error strings |
+| `LISTEN`, `UNLISTEN` | Start and stop a listener on the victim (see node mode) | Confirmed from strings |
+| `HTTPD`, `UNHTTPD` | Start and stop a plain-HTTP server on the victim (web root `.td-www`) | Confirmed from strings |
+| `TUN`, `UDP` | Tunnel and relay TCP and UDP traffic through the host | Confirmed |
+| `DUP` | Relaunch a fresh instance carrying an identity salt | Confirmed from strings |
+| `HELLO`, `RECONN`, `BYE` | Register, reconnect and disconnect | Confirmed |
 
-"Name only" means the command exists as a keyword in the binary but I did not examine its handler, so the
-description is a reading of the name. I found no command for sending files from the victim back to the
-operator, though a shell and a tunnel make one unnecessary.
+The handlers were confirmed from the binary's strings, including its own Chinese status and error messages.
+Note **`DOWNLOAD`**: the implant can read files off the victim and send them to the operator, so it is a
+data-theft tool as well as an access one. An earlier revision missed this and said no such command existed.
 
-**A compromised host may also serve as a node.** Several of the binary's internal log messages (quoted
-under *Provenance & attribution*) describe a listening node that shares one port between control traffic,
-payload downloads and tunnels, and that fetches payloads from an upstream panel. Read together they suggest
-an infected machine can be turned into a relay or staging point for others. I did not observe this.
+**The victim can be turned into a relay node.** The implant has a node mode in which it listens on a port
+and multiplexes three things across that one port — a TLS control channel, plain-HTTP payload delivery, and
+tunnelled traffic — forwarding to an upstream panel. Its own log strings describe it: "node listener
+started: 0.0.0.0:", "single-port multiplexing: control TLS / payload HTTP / tunnel demux; upstream", and
+"download payload failed (upstream must be able to reach the panel)". So a compromised host can sit between
+other bots and the operator's panel: a mesh/relay design, not a plain one-to-one RAT. An env var `TD_VIA`
+appears to set the upstream address. I did not run this in the lab; it is read from the code. *(code)*
 
 ### Analysis-environment check (read from code, not observed)
 
@@ -230,10 +237,11 @@ At startup the implant builds a list of indicator substrings — **`sandbox`, `m
   of the check has never been observed. A lab comparison between a clean machine name and one seeded with
   the indicator words (hostname, user name and file path) showed identical connection attempts, which tells
   me only that the implant tries to reach its server before the check matters. *(lab)*
-- **What is compared against the words is not known.** That same comparison shows it is not simply the
-  hostname, user name or binary path.
+- **What is compared against the words is not known.** A lab comparison shows it is not simply the
+  hostname, user name or binary path. In a 10-minute run the implant proceeded normally, so no indicator
+  matched in that environment, and the stall itself was never seen. *(lab)*
 - **Withdrawn.** Earlier revisions said the check is container- or cgroup-based, because cgroup file paths
-  sit near this code. The Rust standard library reads those same paths to count available CPUs, so their
+  sit near this code. The Rust async runtime reads those same paths to count available CPUs, so their
   presence is not evidence of container detection.
 - **No debugger check.** The implant ran normally under a system-call tracer in the lab. *(lab)*
 
@@ -245,8 +253,11 @@ At startup the implant builds a list of indicator substrings — **`sandbox`, `m
   entries are lost, which is itself a sign of compromise. *(sensor)*
 - **Not observed: the implant's own watchdog.** The binary contains strings that point to a watchdog of
   its own (`watchdog`, `crontab`, `@reboot`, `/proc/`, `cmdline`, `--bypass`). I never saw it install
-  anything: a 20-second lab run left only the run lock (`/tmp/.td-agent.lock`) and the cached bot ID
-  (`/tmp/.dsync_rs.cache`). *(code, lab)*
+  anything: a 10-minute run with no server to register against created only the run lock
+  (`/tmp/.td-agent.lock`) and the cached bot ID (`/tmp/.dsync_rs.cache`) — no cron entry, no systemd unit,
+  no autostart, no new process. This fits the reading that persistence is written only after a successful
+  handshake. (An earlier note that cron files appeared in a lab run was wrong: those files were left by a
+  different sample already present in the VM snapshot, not by td-agent.) *(lab)*
 - **Withdrawn.** Earlier revisions said the implant writes its crontab after registering with a server.
   That was a guess from its absence in the lab run. A run that short, or persistence simply being the
   stager's job, would explain the absence equally well.
@@ -325,8 +336,29 @@ archived copy of it and have not verified its figures.
 ## Detection
 
 Because td-agent rides stock TLS (usually behind Cloudflare), payload-inspection signatures only fire against
-its **plaintext** tunnel mode, its **cleartext loader/telemetry HTTP**, and the **static binary**. The most
-durable detection is host- and binary-based.
+its **cleartext loader/telemetry HTTP** and the **static binary**. The most durable detection is
+host- and binary-based, plus two things visible in the TLS handshake itself (below).
+
+### TLS handshake *(lab)*
+
+A lab capture of the implant's own TLS handshakes closed the gap earlier revisions left open:
+
+- **SNI `td-gate.local`.** Every control connection I captured sent this server name, across both builds and
+  every transport mode, including the so-called plaintext tunnel mode. A client sending a `.local` name to a
+  public address is itself odd. This is the strongest transport-agnostic network indicator after the campaign
+  domains. The string `td-tun.local` is also in the binary, for tunnel connections, but I did not see it on
+  the wire.
+- **JA4 `t13d101000_61a7ad8aa9b6_09394ecdfecc`**, identical across both campaign builds and every connection.
+- **JA3 is useless here.** The implant's TLS library randomises the order of its handshake extensions per
+  connection, so its JA3 hash changes every time (confirmed across 25+ connections). Use JA4, which sorts the
+  extensions and stays stable, not JA3.
+- A sanitized capture of three ClientHellos is published at
+  [`detection/td_agent_clienthello.pcap`](detection/td_agent_clienthello.pcap) (lab addresses only, MACs and
+  timestamps zeroed) for independent verification.
+
+Note: in the captured deployment the whole protocol runs inside TLS even when the transport is set to "tcp"
+or the application-layer encryption is turned off, so the `TUNPLAIN` switch controls the inner encryption,
+not the TLS wrapper. Rules that match inside the protocol need TLS inspection.
 
 ### YARA
 
@@ -346,6 +378,7 @@ Rules are in [`detection/td-enc-v1.rules`](detection/td-enc-v1.rules).
 
 | SID | What it matches |
 | :--- | :--- |
+| 4200013 | A TLS connection with server name `td-gate.local` (the implant's control channel) |
 | 4200008, 4200009 | DNS lookups for the two campaign domains |
 | 4200010, 4200011, 4200012 | TLS connections naming the two campaign domains or the R2 fallback bucket |
 | 4200007 | The cleartext raw-IP implant download (`/srv/agent-linux-…`) |
@@ -358,14 +391,15 @@ Revision 3 corrected the order of the buffer keyword in the three older HTTP rul
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
-All 12 rules load in Suricata 7.0.3 with no errors or warnings. That is a load test only: I have no
-captured traffic to replay, so none of these rules has been seen to fire.
+The 12 rules from revision 3 load in Suricata 7.0.3 with no errors or warnings. Sid 4200013 is new in
+revision 4 and has not been load-tested yet. Apart from the published ClientHello capture, I have no
+captured traffic to replay, so most of these rules have not been seen to fire.
 
-> **Note on the handshake rules (4200001/4200002):** on the deployment I observed the whole protocol is
-> inside TLS, so the `ENCSTART1`/`ENCOK1` markers are **not** visible on the wire. These two rules can fire
-> only against the plaintext tunnel mode (`TUNPLAIN`) or a deployment without TLS, neither of which I have
-> seen in use. Treat them as hunt rules, and rely on the host, binary and cleartext-HTTP (loader and
-> telemetry) signatures first.
+> **Note on the handshake rules (4200001/4200002):** the `ENCSTART1`/`ENCOK1` markers were never visible on
+> the wire in the lab: the implant used TLS in every mode I tried, including `tcp` with `TUNPLAIN` set. These
+> two rules can therefore fire only behind TLS inspection, or against a deployment that runs without TLS, if
+> one exists. Treat them as hunt rules, and rely on the handshake, host, binary and cleartext-HTTP (loader
+> and telemetry) signatures first.
 
 ### Host / behavioural
 
@@ -379,7 +413,7 @@ captured traffic to replay, so none of these rules has been seen to fire.
   but was not observed.
 - Unexpected on-host HTTP listener or outbound tunnels from a server process.
 - A non-browser Linux process holding a long-lived TLS 1.3 WebSocket connection to a recently registered
-  domain. I have no handshake capture, so I publish no JA3 or JA4 value.
+  domain, sending the server name `td-gate.local` (JA4 above).
 - **The implant tries to reach its server before any analysis check matters**, so network monitoring sees
   it even in a sandbox. That much was observed in the lab.
 - **Do not alert on the name alone.** A `td-agent` service, `/etc/td-agent` and `/var/log/td-agent` belong
@@ -456,6 +490,10 @@ done:
 - **Lab run (2026-11-23).** The campaign-1 implant was run for about 20 seconds in an isolated virtual
   machine whose only network was a simulated internet. It never reached a real server. The simulator
   completed TLS but cannot speak the implant's protocol, so the implant only retried its connection.
+- **Further lab runs (2026-12-05).** Both builds were run in the same kind of isolated VM (Ubuntu 24.04)
+  against the simulated internet, with a packet capture running: to record the TLS handshake, to watch a
+  10-minute run for persistence, and to test the "plaintext" switch against a plain TCP listener. Nothing
+  left the lab.
 - **Liveness checks (2026-11-23).** From a disposable host I checked whether the campaign-1 domain and
   stager still answered. They did not.
 - **Contact with the live campaign-2 server (2026-11-28).** From a disposable host I downloaded the new
@@ -467,7 +505,9 @@ Limits a reader should keep in mind:
 
 - Statements about what the implant does after it registers with a server come from the code, not from
   observation. No run ever completed the protocol handshake.
-- I have no capture of the implant's TLS handshake, so I publish no JA3 or JA4 value.
+- The TLS fingerprint was captured on one lab OS (Ubuntu 24.04). The implant is statically linked, so it
+  should not vary by host, but I have only tested the x86-64 builds.
+- The longest lab run was 10 minutes, with no server for the implant to register against.
 - Infrastructure status was last checked on 2026-11-28.
 - The third-party findings under *Independent corroboration* are cited from a single post. I hold no
   archived copy and have not verified its figures.
@@ -484,6 +524,14 @@ infrastructure.
 
 ## Revision history
 
+- **Revision 4 (2026-12-05).** Lab results.
+  - *Added:* the implant's TLS handshake indicators (server name `td-gate.local`, a stable JA4, and why JA3
+    does not work) with a published capture and a new Suricata rule; the full command set, including
+    `DOWNLOAD` (file theft) and `UNLISTEN`, which revision 3 missed; the relay-node mode.
+  - *Corrected:* revision 3 said no command sends files from the victim to the operator. One does. The
+    "plaintext" switch does not remove TLS. Several commands marked "name only" are now confirmed from the
+    binary's own strings.
+  - *Confirmed:* a 10-minute run installed no persistence without a server to register against.
 - **Revision 3 (2026-12-05).** A claim-by-claim re-check against the samples, the lab record and the sensor
   records.
   - *Withdrawn:* that the protocol's encryption key is derived from the TLS session, and the conclusion
