@@ -24,8 +24,10 @@
 # warning on each rule. Sids 4200007-4200012 are new in revision 3.
 #
 # Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
-# Sid 4200013 fired on all 25 control connections in a 10-minute lab capture. The other
-# rules have not been seen to fire, because I have no captured traffic for them.
+# Seen to fire in the lab: 4200013 on all 25 control connections of a 10-minute implant
+# run; 4200008, 4200010 and 4200012 when the campaign-2 loader ran against a simulated
+# internet. Sid 4200007 was corrected after that run and has not been re-run. The rest
+# have not been seen to fire.
 # The published ClientHello capture will not trigger alerts: it holds bare handshake frames
 # without the TCP setup, which Suricata needs before it parses TLS.
 
@@ -58,9 +60,11 @@ alert tls any any -> any any (msg:"td-agent dadian2026 R2 fallback bucket"; \
     classtype:trojan-activity; sid:4200012; rev:1;)
 
 # --- Cleartext raw-IP implant pull (dadian2026 primary delivery leg) ---
-alert http any any -> any any (msg:"td-agent cleartext implant pull (/srv/agent-linux-)"; \
-    flow:established,to_server; http.uri; content:"/srv/agent-linux-"; \
-    classtype:trojan-activity; sid:4200007; rev:1;)
+# rev 2: the x86-64 build is fetched as plain /srv/agent-linux (no architecture suffix);
+# rev 1 required a trailing hyphen and missed it.
+alert http any any -> any any (msg:"td-agent cleartext implant pull (/srv/agent-linux)"; \
+    flow:established,to_server; http.uri; content:"/srv/agent-linux"; \
+    classtype:trojan-activity; sid:4200007; rev:2;)
 
 # --- dadian2026 cleartext loader telemetry beacon (raw-IP HTTP) ---
 alert http any any -> any any (msg:"td-agent dadian2026 loader telemetry beacon"; \

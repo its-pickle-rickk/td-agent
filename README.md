@@ -117,11 +117,11 @@ consistent across both campaigns:
 NXDOMAIN, OVH stager RSTs on all ports.
 
 **Campaign 2 (`dadian2026`):** the three-way pull is now fully populated —
-- primary `http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}` (raw IP, set via the
+- primary `http://149.104.111.71/srv/agent-linux` (x86-64) and `…/srv/agent-linux-{arm64,armv7,armv6,x86}` (raw IP, set via the
   build's `@@TDHOST@@` placeholder),
 - fallback `https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=<arch>`
   (Cloudflare-fronted),
-- R2 fallback `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux-{arch}`.
+- R2 fallback `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux[-<arch>]`.
 
 The loader requires the fetched binary to exceed ~800 KB, `chmod 755`s it, and drops it as `.td-agent` across
 multiple directories (`/var/tmp`, `/dev/shm`, `$HOME`, `/run/user/<uid>`, `/tmp`). It also fires a
@@ -389,7 +389,7 @@ Rules are in [`detection/td-enc-v1.rules`](detection/td-enc-v1.rules).
 | 4200013 | A TLS connection with server name `td-gate.local` (the implant's control channel) |
 | 4200008, 4200009 | DNS lookups for the two campaign domains |
 | 4200010, 4200011, 4200012 | TLS connections naming the two campaign domains or the R2 fallback bucket |
-| 4200007 | The cleartext raw-IP implant download (`/srv/agent-linux-…`) |
+| 4200007 | The cleartext raw-IP implant download (`/srv/agent-linux…`) |
 | 4200005 | The loader's cleartext telemetry beacon |
 | 4200004 | A WebSocket upgrade carrying the kit's default gate token (visible only without TLS, or with TLS inspection) |
 | 4200006 | An implant download carrying the path-secret (same visibility limit) |
@@ -399,9 +399,17 @@ Revision 3 corrected the order of the buffer keyword in the three older HTTP rul
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
-All 12 rules load in Suricata 7.0.3 with no errors or warnings. Sid 4200013 (the `td-gate.local` server
-name) fired on all 25 control connections in a 10-minute lab capture. The other rules have not been seen to
-fire, because I have no captured traffic for them.
+All 12 rules load in Suricata 7.0.3 with no errors or warnings. Seen to fire in the lab:
+
+- **4200013** (the `td-gate.local` server name) on all 25 control connections in a 10-minute implant run.
+- **4200008**, **4200010** and **4200012** (the campaign-2 domain lookup, its TLS server name, and the storage
+  bucket's server name) when the campaign-2 loader was run against a simulated internet.
+
+That loader run also exposed a gap, now fixed: sid 4200007 required a hyphen after `agent-linux`, but the
+x86-64 build is fetched as plain `/srv/agent-linux` with no architecture suffix, so the rule missed the most
+common server architecture. The corrected rule has not been re-run yet. The remaining rules have not been
+seen to fire: the campaign-1 domain rules (that infrastructure is dead), the telemetry beacon (the loader
+exits before sending it when its download fails), and the rules that need TLS inspection.
 
 > **Note on the handshake rules (4200001/4200002):** the `ENCSTART1`/`ENCOK1` markers were never visible on
 > the wire in the lab: the implant used TLS in every mode I tried, including `tcp` with `TUNPLAIN` set. These
@@ -454,10 +462,10 @@ MalwareBazaar.
 | Reached my sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
 | Loader URL | `http://149.104.111.71/stg6.sh` |
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
-| Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}` |
+| Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux` (x86-64) and `…/srv/agent-linux-{arm64,armv7,armv6,x86}` |
 | Telemetry beacon | `http://149.104.111.71/d2?h=<hostname>&m=<arch>&s=c2_<httpcode>` |
 | Delivery URL (.xyz) | `https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=<arch>` |
-| R2 fallback | `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux-{arch}` |
+| R2 fallback | `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux[-<arch>]` |
 | Gate (URL query) | `?token=ChangeMe_GateToken_9f3K&id=<botid>&enc=<0\|1>` |
 | Campaign ID | `TD_PROJ=dadian2026` |
 
@@ -542,6 +550,8 @@ infrastructure.
   - *Confirmed:* a 10-minute run installed no persistence without a server to register against; the new
     server-name rule fired on every control connection in that run.
   - *Count fixed:* the rule file held 11 rules at revision 3, not 12 as stated then. It holds 12 now.
+  - *Rule fixed:* sid 4200007 missed the x86-64 download, whose file name has no architecture suffix. The
+    matching indicator was wrong in the same way and is corrected.
 - **Revision 3 (2026-12-05).** A claim-by-claim re-check against the samples, the lab record and the sensor
   records.
   - *Withdrawn:* that the protocol's encryption key is derived from the TLS session, and the conclusion

@@ -414,7 +414,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
         <thead><tr><th>File</th><th>What it covers</th><th>Tested</th></tr></thead>
         <tbody>
           <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The Linux implant, by protocol markers, kit defaults and file names; plus a hunt rule for the reused path string</td><td>Compiles cleanly; matches the x86-64 implants from both campaigns and not the loader scripts</td></tr>
-          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>The implant&rsquo;s <code class="inl">td-gate.local</code> server name; DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. The server-name rule fired on all 25 control connections in a lab capture; the others have not been seen to fire</td></tr>
+          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>The implant&rsquo;s <code class="inl">td-gate.local</code> server name; DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. Four have been seen to fire in the lab: the <code class="inl">td-gate.local</code> rule on every control connection, and the campaign-2 domain, server-name and storage-bucket rules when the loader was run. The rest have not</td></tr>
         </tbody>
       </table>
     </div>
@@ -447,9 +447,9 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd>123872.xyz:443 &middot; WebSocket path <code class="inl">/Q1fc8a9OCb7AsC6f/wsGate</code></dd>
       <dt>Delivery</dt>
       <dd>http://149.104.111.71/stg6.sh (loader)</dd>
-      <dd>http://149.104.111.71/srv/agent-linux-{arm64,armv7,armv6,x86,x86_64}</dd>
+      <dd>http://149.104.111.71/srv/agent-linux (x86-64) and /srv/agent-linux-{arm64,armv7,armv6,x86}</dd>
       <dd>https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/50919e9a-9a60-4703-9059-6cb069788450?a=&lt;arch&gt;</dd>
-      <dd>https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux-{arch}</dd>
+      <dd>https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux[-&lt;arch&gt;]</dd>
       <dt>Loader beacon (cleartext)</dt>
       <dd>http://149.104.111.71/d2?h=&lt;hostname&gt;&amp;m=&lt;arch&gt;&amp;s=c2_&lt;httpcode&gt;</dd>
       <dt>Campaign tag</dt>
