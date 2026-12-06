@@ -348,14 +348,19 @@ A lab capture of the implant's own TLS handshakes closed the gap earlier revisio
   public address is itself odd. This is the strongest transport-agnostic network indicator after the campaign
   domains. The string `td-tun.local` is also in the binary, for tunnel connections, but I did not see it on
   the wire.
-- **JA4 `t13d101000_61a7ad8aa9b6_09394ecdfecc`**, identical across both campaign builds and every connection.
+- **It is the control channel's name, not the implant's only one.** In one run, after the control
+  handshake failed, the campaign-2 implant opened a second TLS connection that named the campaign's storage
+  bucket instead. That looks like its download fallback, though I did not confirm the purpose. So blocking
+  `td-gate.local` catches the control channel, while downloads use the campaign's real host names.
+- **JA4 `t13d101000_61a7ad8aa9b6_09394ecdfecc`**, identical across both campaign builds and every connection,
+  including that second one. The JA4 is therefore the signal common to everything the implant sends.
 - **JA3 is useless here.** The implant's TLS library randomises the order of its handshake extensions per
   connection, so its JA3 hash changes every time (confirmed across 25+ connections). Use JA4, which sorts the
   extensions and stays stable, not JA3.
 - A sanitized capture of three ClientHellos is published at
   [`detection/td_agent_clienthello.pcap`](detection/td_agent_clienthello.pcap) (lab addresses only, MACs and
-  timestamps zeroed) for independent verification. Two frames name `td-gate.local`; the third names the
-  campaign's storage bucket and carries the same JA4. The file holds bare handshake frames without the TCP
+  timestamps zeroed) for independent verification. Two frames name `td-gate.local`; the third is the
+  bucket connection described above, with the same JA4. The file holds bare handshake frames without the TCP
   setup, so use it to check the JA4 with a tool such as tshark; Suricata will not raise alerts from it,
   because it needs a complete TCP connection before it parses TLS.
 
