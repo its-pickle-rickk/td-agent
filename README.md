@@ -354,7 +354,10 @@ A lab capture of the implant's own TLS handshakes closed the gap earlier revisio
   extensions and stays stable, not JA3.
 - A sanitized capture of three ClientHellos is published at
   [`detection/td_agent_clienthello.pcap`](detection/td_agent_clienthello.pcap) (lab addresses only, MACs and
-  timestamps zeroed) for independent verification.
+  timestamps zeroed) for independent verification. Two frames name `td-gate.local`; the third names the
+  campaign's storage bucket and carries the same JA4. The file holds bare handshake frames without the TCP
+  setup, so use it to check the JA4 with a tool such as tshark; Suricata will not raise alerts from it,
+  because it needs a complete TCP connection before it parses TLS.
 
 Note: in the captured deployment the whole protocol runs inside TLS even when the transport is set to "tcp"
 or the application-layer encryption is turned off, so the `TUNPLAIN` switch controls the inner encryption,
@@ -391,9 +394,9 @@ Revision 3 corrected the order of the buffer keyword in the three older HTTP rul
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
-The 12 rules from revision 3 load in Suricata 7.0.3 with no errors or warnings. Sid 4200013 is new in
-revision 4 and has not been load-tested yet. Apart from the published ClientHello capture, I have no
-captured traffic to replay, so most of these rules have not been seen to fire.
+All 12 rules load in Suricata 7.0.3 with no errors or warnings. Sid 4200013 (the `td-gate.local` server
+name) fired on all 25 control connections in a 10-minute lab capture. The other rules have not been seen to
+fire, because I have no captured traffic for them.
 
 > **Note on the handshake rules (4200001/4200002):** the `ENCSTART1`/`ENCOK1` markers were never visible on
 > the wire in the lab: the implant used TLS in every mode I tried, including `tcp` with `TUNPLAIN` set. These
@@ -531,7 +534,9 @@ infrastructure.
   - *Corrected:* revision 3 said no command sends files from the victim to the operator. One does. The
     "plaintext" switch does not remove TLS. Several commands marked "name only" are now confirmed from the
     binary's own strings.
-  - *Confirmed:* a 10-minute run installed no persistence without a server to register against.
+  - *Confirmed:* a 10-minute run installed no persistence without a server to register against; the new
+    server-name rule fired on every control connection in that run.
+  - *Count fixed:* the rule file held 11 rules at revision 3, not 12 as stated then. It holds 12 now.
 - **Revision 3 (2026-12-05).** A claim-by-claim re-check against the samples, the lab record and the sensor
   records.
   - *Withdrawn:* that the protocol's encryption key is derived from the TLS session, and the conclusion

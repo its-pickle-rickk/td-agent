@@ -23,13 +23,14 @@
 # before the content it applies to. The earlier form loaded with a "duplicate instance"
 # warning on each rule. Sids 4200007-4200012 are new in revision 3.
 #
-# Tested 2026-12-05 with Suricata 7.0.3: the 12 rules from revision 3 load with no errors or
-# warnings (sid 4200013 was added afterwards).
-# That is a load test only. Apart from the ClientHello capture, I have no captured traffic
-# to replay, so most of these rules have not been seen to fire.
+# Tested 2026-12-05 with Suricata 7.0.3: all 12 rules load with no errors or warnings.
+# Sid 4200013 fired on all 25 control connections in a 10-minute lab capture. The other
+# rules have not been seen to fire, because I have no captured traffic for them.
+# The published ClientHello capture will not trigger alerts: it holds bare handshake frames
+# without the TCP setup, which Suricata needs before it parses TLS.
 
 # --- The implant's control channel: TLS server name (any destination, any port) ---
-# New in revision 4, from a lab capture of both builds. Not yet load-tested.
+# New in revision 4, from a lab capture of both builds.
 alert tls any any -> any any (msg:"td-agent C2 TLS server name td-gate.local"; \
     tls.sni; content:"td-gate.local"; nocase; endswith; \
     classtype:trojan-activity; sid:4200013; rev:1;)

@@ -406,7 +406,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <ul class="list">
       <li><strong>The server name is the best single network signal.</strong> Every control connection I captured sent <code class="inl">td-gate.local</code>, from both builds and in every transport mode. A <code class="inl">.local</code> name sent to a public address is odd in itself.</li>
       <li><strong>Use JA4, not JA3.</strong> The implant&rsquo;s TLS library shuffles the order of its handshake extensions on every connection, so its JA3 hash never repeats. JA4 sorts them first and was identical across both builds and every connection.</li>
-      <li><strong>Check it yourself.</strong> A sanitized capture of three handshakes is at <a href="detection/td_agent_clienthello.pcap">td_agent_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed).</li>
+      <li><strong>Check it yourself.</strong> A sanitized capture of three handshakes is at <a href="detection/td_agent_clienthello.pcap">td_agent_clienthello.pcap</a> (lab addresses only, MACs and timestamps zeroed). It holds bare handshake frames, so read it with a tool such as tshark; Suricata needs a full TCP connection before it will alert.</li>
     </ul>
     <h3>Rule files</h3>
     <div class="tw">
@@ -414,7 +414,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
         <thead><tr><th>File</th><th>What it covers</th><th>Tested</th></tr></thead>
         <tbody>
           <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The Linux implant, by protocol markers, kit defaults and file names; plus a hunt rule for the reused path string</td><td>Compiles cleanly; matches the x86-64 implants from both campaigns and not the loader scripts</td></tr>
-          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>The implant&rsquo;s <code class="inl">td-gate.local</code> server name; DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>The 12 older rules load in Suricata 7.0.3 without warnings; the server-name rule is new and not yet load-tested. Most rules have not been seen to fire</td></tr>
+          <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>The implant&rsquo;s <code class="inl">td-gate.local</code> server name; DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 12 rules load in Suricata 7.0.3 without warnings. The server-name rule fired on all 25 control connections in a lab capture; the others have not been seen to fire</td></tr>
         </tbody>
       </table>
     </div>
