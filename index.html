@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="1260">
 <meta property="og:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
 <meta property="article:published_time" content="2026-11-23">
-<meta property="article:modified_time" content="2026-12-05">
+<meta property="article:modified_time" content="2026-12-07">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
 <meta name="twitter:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Two campaigns, what I observed and what I could not confirm, with YARA and Suricata rules.">
@@ -204,7 +204,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
     <h1>td<span class="slash">-</span>agent</h1>
     <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 4 (2026-12-05)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 5 (2026-12-07)</p>
     <div class="abstract prose">
       <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice:
       on 2026-11-15, and again on entirely new infrastructure on 2026-11-28. Both times it came from the same
@@ -212,7 +212,8 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       tag.</p>
       <p>Its control channel is standard TLS 1.3 to a WebSocket endpoint, behind Cloudflare in the campaign I
       could check, so there is no home-made transport for a network sensor to recognise. I found no public
-      write-up of it when I first published, but I was not the first to see the file: VirusTotal received
+      write-up of it when I first published, but one existed: Huntback had reported the same kit three days
+      earlier, from an exposed operator directory. Nor was I the first to see the file: VirusTotal received
       it eight days before my capture.</p>
     </div>
     <div class="facts">
@@ -380,12 +381,15 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     </ul>
     <div class="call ok">
       <p class="h">Independent reporting</p>
-      <p>After my first publication, <a href="https://x.com/DFIR_Radar/status/2123748862976549277">DFIR_Radar</a>
-      described the same implant from a different vantage point: an exposed operator working directory. Their
+      <p>On 2026-11-20, three days before I first published, <a href="https://x.com/DFIR_Radar/status/2123748862976549277">DFIR_Radar</a>
+      posted a summary of a report by Huntback (huntback.io) that describes the same implant from a different
+      vantage point: an exposed operator working directory. I did not know of it when I published, and
+      earlier revisions of this report wrongly said it came after mine. Their
       account matches mine on the Rust implant, the <code class="inl">--bypass</code> flag, the Chinese strings
       and the kit model, and goes further: two more campaign tags, Windows and PHP stagers, a second operator
       on the same hosts, and a large queue of targets built from internet-scan searches. Those findings are
-      theirs. I hold no archived copy and have not verified their figures.</p>
+      Huntback&rsquo;s. I have read the summary, not the Huntback report itself, and have not verified its
+      figures.</p>
     </div>
   </section>
 
@@ -521,6 +525,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <li>Infrastructure status was last checked on 2026-11-28.</li>
       <li>Third-party findings are cited, not verified.</li>
     </ul>
+    <p class="note"><strong>Revision 5 (2026-12-07).</strong> Corrected the order of events: the Huntback report, summarised by DFIR_Radar on 2026-11-20, came three days before my first publication, not after it as earlier revisions said. The third-party findings are now credited to Huntback.</p>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Lab results. Added the TLS handshake indicators
     with a published capture and a new rule, the full command set and the relay-node mode. Corrected two
     things revision 3 got wrong: a command does send files from the victim to the operator

@@ -20,7 +20,8 @@ from honeypot capture, static analysis and a contained lab run. Description and 
 
 **td-agent** is a bespoke **Rust** Linux remote-access implant, captured by my honeypot sensors on
 2026-11-15 and again on fresh infrastructure on 2026-11-28. I found no public write-up of it when I first
-published, but I was not the first to see the file: VirusTotal received the campaign-1 implant on
+published, but one existed: Huntback had reported the same kit three days earlier, from an exposed operator
+directory (see [Independent corroboration](#independent-corroboration)). Nor was I the first to see the file: VirusTotal received the campaign-1 implant on
 2026-11-07, eight days before my capture, and one engine already labelled it `Backdoor.Linux.TdTunnel`.
 It is notable for three reasons:
 
@@ -297,15 +298,17 @@ Behavioural, not vendor attribution. Two concrete indicators:
 
 ## Independent corroboration
 
-After this writeup's initial publication, **DFIR_Radar** independently documented the same implant from a very
+On 2026-11-20, three days before I first published, **DFIR_Radar** posted a summary of a report by
+**Huntback** (huntback.io) that documents the same implant from a very
 different vantage point: an **exposed operator working directory** (`130.94.37.220`) that laid the whole
-operation bare. Their findings corroborate the core of this writeup — the Rust implant, the `--bypass` launch
+operation bare. I did not know of it when I published, and earlier revisions of this report wrongly said
+it came after mine. Their findings corroborate the core of this writeup — the Rust implant, the `--bypass` launch
 flag, the Chinese operator strings, `cdn.876553.xyz` compiled in, and the reusable-kit / path-secret model —
 and extend it well past what a single honeypot sensor can see.
 
 This is **genuinely independent**, not the same telemetry seen twice: my sensors never observed
 `130.94.37.220` or the second operator's `147.182.248.124` at all (my capture came from a separate web-RCE
-sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** reporting, not mine:
+sprayer, `202.160.70.69`). The following are credited to **Huntback's** reporting, as summarised by DFIR_Radar, not mine:
 
 - **The "factory."** ~85 exploit kits and **443,706 queued targets**, fed by 65 Shodan and 12 FOFA queries,
   mostly abusing **no-authentication management interfaces** — Node-RED, go2rtc, Flowise, Langflow, Ray,
@@ -324,12 +327,12 @@ sprayer, `202.160.70.69`). The following are credited to **DFIR_Radar's** report
   config, because a second intruder may be in it.
 - **More stager variants.** PHP and Windows stagers in addition to the five ELF architectures; the Windows
   stager drops the implant as `%TEMP%\svchost.exe`.
-- **Additional host artifacts to hunt** (reported by DFIR_Radar; *not all present in the sample I analyzed*,
+- **Additional host artifacts to hunt** (reported by Huntback, via DFIR_Radar; *not all present in the sample I analyzed*,
   so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
   `/tmp/.cache_*`.
 
-**Reference:** [DFIR_Radar's report](https://x.com/DFIR_Radar/status/2123748862976549277). I hold no
-archived copy of it and have not verified its figures.
+**Reference:** [DFIR_Radar's summary](https://x.com/DFIR_Radar/status/2123748862976549277) of Huntback's
+report. I have read the summary, not the Huntback report itself, and have not verified its figures.
 
 ---
 
@@ -540,6 +543,9 @@ infrastructure.
 
 ## Revision history
 
+- **Revision 5 (2026-12-07).** Corrected the order of events: the Huntback report, summarised by DFIR_Radar
+  on 2026-11-20, came three days before my first publication, not after it as earlier revisions said. The
+  third-party findings are now credited to Huntback.
 - **Revision 4 (2026-12-05).** Lab results.
   - *Added:* the implant's TLS handshake indicators (server name `td-gate.local`, a stable JA4, and why JA3
     does not work) with a published capture and a new Suricata rule; the full command set, including
