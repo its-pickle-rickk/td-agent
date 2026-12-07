@@ -27,8 +27,8 @@ It is notable for three reasons:
 1. **It hides inside standard TLS.** Many custom RATs use a home-made transport that a network sensor can
    recognise by its bytes. td-agent runs its control channel over **standard TLS 1.3** (`rustls`), and in
    the one campaign I could check, the server sat **behind Cloudflare**. There is no bespoke *transport*
-   to write a signature for. Like any TLS client it could still be fingerprinted by its handshake, but I
-   have no capture to publish a fingerprint from. Inside TLS it runs its own framed protocol, `td-enc-v1`,
+   to write a signature for. Its handshake does give it away, though: a lab capture shows a fixed server name and a
+   stable JA4 fingerprint on every control connection (see *Detection*). Inside TLS it runs its own framed protocol, `td-enc-v1`,
    which includes an encryption layer of its own. How that layer is keyed is something I did **not**
    determine; an earlier revision of this report claimed otherwise (see `td-enc-v1` below).
 2. **It's a full access/pivot platform, not a bot.** Remote shell, file transfer, on-host HTTP server, port
