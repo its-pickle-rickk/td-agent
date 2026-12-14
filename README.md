@@ -6,7 +6,8 @@ from honeypot capture, static analysis and a contained lab run. Description and 
 *First published 2026-11-23. Updated 2026-11-28 with a second campaign (`dadian2026`). Revision 4
 (2026-12-05) adds lab results: a TLS fingerprint, the full command set and the relay mode; see
 [Revision history](#revision-history). Revision 6 (2026-12-14, with two loader hashes added in revision 7) adds a third deployment, a live Docker
-campaign and a correction to what links the campaigns.*
+campaign and a correction to what links the campaigns. Revision 8 carries that correction through the rest
+of the report. All dates and times are UTC.*
 
 > **Not Fluentd.** `td-agent` is also the long-standing package and service name of Treasure Data's Fluentd
 > log collector (renamed `fluent-package` in v5, with `td-agent` kept as a service alias). A `td-agent`
@@ -33,7 +34,8 @@ It is notable for three reasons:
    which includes an encryption layer of its own. How that layer is keyed is something I did **not**
    determine; an earlier revision of this report claimed otherwise (see `td-enc-v1` below).
 2. **It's a full access/pivot platform, not a bot.** Remote shell, file transfer, on-host HTTP server, port
-   listeners, and tunnelling over four transports — not a DDoS/miner payload.
+   listeners, and tunnelling over four transports. It is not a DDoS bot. One build carries configuration for
+   relaying mining-pool traffic (see the 2026-12-14 update); I have not seen it used.
 3. **It appears built to stall under analysis instead of quitting.** The code suggests that when it
    suspects an analysis environment it keeps connecting but holds back its working stage, so a sandbox
    would see a live but idle process. I read this from the code and never saw it happen.
@@ -50,42 +52,58 @@ shared strings tie the campaigns to one operator; see the 2026-12-14 update.
 
 ---
 
-## Update — 2026-11-28: the kit is back (`dadian2026`)
+## Update — 2026-11-28: a second deployment (`dadian2026`)
 
-> **Corrected in revision 6.** This campaign first reached my sensors on 2026-11-26, two days earlier than
-> this section says. The suggestion below that one reused string ties the two campaigns to a single
-> operator is withdrawn. See the [2026-12-14 update](#update--2026-12-14-a-third-deployment-a-live-docker-campaign-and-a-correction).
+*This section was rewritten in revision 8. Its first version told a story of one operation rotating its
+infrastructure, which the evidence did not support; see the 2026-12-14 update.*
 
-Thirteen days after the first capture and five days after the original infrastructure was torn down
-(`876553.xyz` de-registered, OVH stager dead), a **new td-agent loader** was captured on a honeypot sensor,
-pulling a freshly-built implant from **new disposable infrastructure under a new campaign tag,
-`TD_PROJ=dadian2026`** (was `0day-lib`).
+Eleven days after the first capture, a **new td-agent loader** reached a honeypot sensor, on 2026-11-26,
+and a fuller one on 2026-11-28. By then the campaign-1 infrastructure was gone (`876553.xyz` de-registered,
+OVH stager dead). The new loaders pulled a freshly built implant from **different disposable
+infrastructure**, and the 2026-11-28 loader set **a different campaign tag, `TD_PROJ=dadian2026`**
+(campaign 1 used `0day-lib`).
 
-A strings-diff of the new x86-64 build against the original shows **the same kit rebuilt for a new campaign —
-no capability evolution.** Identical: `rustc 1.97.1`, the full crate stack (`rustls-0.23.44` +
+A strings-diff of the new x86-64 build against the original shows **the same kit built again — no
+capability change.** Identical: `rustc 1.97.1`, the full crate stack (`rustls-0.23.44` +
 `chacha20poly1305` + `curve25519`), the entire command surface, the `td-enc-v1` protocol, the `@@TDHOST@@`
-builder placeholder, the `TD_PROJ`/`TD_IDSALT` configuration, and **the unchanged default gate token
-`ChangeMe_GateToken_9f3K`** (still the kit's unmodified placeholder). The only differences are the
-campaign tag, the hardcoded fallback infrastructure, and a ~154 KB size bump from a routine recompile.
+builder placeholder, the `TD_PROJ`/`TD_IDSALT` configuration, and the default gate token
+`ChangeMe_GateToken_9f3K`. The differences are the campaign tag, the compiled-in server, some build-time options found only in this
+build (described in the 2026-12-14 update), and a ~154 KB size difference.
 
-The one artifact that survived the entire infrastructure
-rotation is the **reused URL path-secret `Q1fc8a9OCb7AsC6f`** — baked into the original delivery CDN
-(`cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/…`) *and* into the new campaign's delivery URL and C2 WebSocket
-endpoints. The same string is compiled into both implant builds. It outlives the disposable infrastructure
-and is what let me recognise the second campaign. I cannot tell whether it identifies this operator or is
-simply a kit default nobody changed, like the gate token.
+Both builds also carry the URL path segment `Q1fc8a9OCb7AsC6f`, which appears in the campaign-1 delivery
+URL (`cdn.876553.xyz/Q1fc8a9OCb7AsC6f/dl/…`) and in campaign 2's delivery URL and C2 WebSocket endpoints.
+That string is how I recognised the second deployment as td-agent. It identifies the kit. It does not
+show that the two deployments have one operator: it is compiled into every build seen so far, including
+builds other researchers hold, and I cannot tell whether it is a kit default or one party's choice.
 
-New campaign delivery is now the kit's **full three-way model** (confirming v1's inference from the original
-stager's *"no R2 fallback"* comment): try a primary raw-IP CDN → a Cloudflare-fronted `.xyz` domain → a
-**Cloudflare R2** object-storage bucket. The loader also fires an HTTP **telemetry beacon** reporting the
-victim hostname, architecture, and the download's HTTP status.
+The 2026-11-28 loader used a three-tier download: a raw-address CDN first, then a Cloudflare-fronted
+`.xyz` domain, then a **Cloudflare R2** bucket. It also fires an HTTP **telemetry beacon** reporting the
+victim hostname, architecture, and the download's HTTP status. The 2026-11-26 loader had only the last two
+tiers and no beacon.
 
-> **Status.** This infrastructure was live when I last checked, on 2026-11-28. I have not checked since,
-> so treat the `dadian2026` indicators below as recent, not as confirmed current.
+> **Status.** This infrastructure was live on 2026-11-28. Since then the domain `123872.xyz` has been
+> suspended by its registry (serverHold, recorded 2026-12-04) and no longer resolves (checked 2026-12-14).
+> Public urlscan.io scans show the R2 bucket still serving on 2026-12-01 and `149.104.111.71` still
+> answering on 2026-12-10. I have no later observation of either, and I made none of these checks by
+> contacting the hosts.
 
 ---
 
 ## Update — 2026-12-14: a third deployment, a live Docker campaign, and a correction
+
+**The deployments, and which of them I saw.** "Campaign 1" and "campaign 2" are numbered in the order they
+reached my sensors. "Campaign 3" is numbered in the order I found it; it never reached a sensor.
+
+| Label | Tag | First seen | Source of what I know | Reached my sensors |
+| :--- | :--- | :--- | :--- | :--- |
+| Campaign 1 | `0day-lib` | 2026-11-15 | sensor, file, lab | yes |
+| Campaign 3 (raw-address build) | unknown | 2026-11-17, in public scan data | scan data, file | no |
+| Campaign 2 | `dadian2026` | 2026-11-26 | sensor, file, lab, probe | yes |
+| `dk812` | `dk812` | 2026-12-11 | sensor, loader only | yes; implant not obtained |
+| Windows campaign | not a `TD_PROJ` tag I can cite | December 2026 | vendor reports | no |
+| Huntback's operation | `dadian1000`, `quanliang2026` | 2026-11-17, on their decoy | vendor report | no |
+
+So three deployments reached my sensors, and I hold implants from two of them plus the raw-address build.
 
 **What links the campaigns, corrected.** Earlier revisions described campaign 2 as the same operation
 returning on new infrastructure, and leaned on two shared strings to say so. That was more than the
@@ -94,17 +112,39 @@ evidence carried. td-agent is a kit, and the builds differ only in values a depl
 every build from this kit version carries it unless the deployer overrides it at run time. The path
 segment `Q1fc8a9OCb7AsC6f` is compiled in the same way and can be overridden the same way. I still cannot
 tell whether it is a kit default or one operator's choice. So neither string shows that two deployments
-have the same operator. What can link deployments is infrastructure, and the paragraphs below say where
-that exists and where it does not. *(static)*
+have the same operator. What can link deployments is infrastructure, and the paragraphs below say where that exists and where it
+does not. *(static)*
+
+One more thing bears on this. All three x86-64 builds I hold (campaign 1, campaign 2 and the raw-address build) carry build paths from
+the same macOS account, `/Users/hackma/`. That name is already published: Huntback
+(2026-11-20) reports that the operator directory it found sat under a macOS user `hackma` and that the same
+name is compiled into the implant, and Blackpoint Cyber reports it in the Windows build. Huntback's
+operator directory was on a server whose implant used the campaign-1 host `cdn.876553.xyz`. So all three were compiled under the account name of one known operator, with the same compiler commit
+and the same 29 library versions. That points to one
+builder. It does not show that one party deploys every build: a builder can compile for other people.
+*(static, public)*
+
+**One build carries a mining-pool relay.** Re-reading the campaign-2 build for this revision turned up
+build-time configuration that the campaign-1 and raw-address builds do not have: a bootstrap URL on the
+campaign's R2 bucket, an empty relay slot, and a mining-pool relay, naming the pool host
+`gulf.moneroocean.stream:443` and a local listener on `127.0.0.1:18445`. Arctic Wolf reports the same pool
+host and the same local listener port in the Windows build, where the implant relays pool traffic for a
+miner that is delivered separately. So campaign 2 and the Windows campaign share a build option as well as
+hosts in one /24. That is consistent with one party configuring both, and it is not proof of it. I have
+not seen any build mine or relay pool traffic, and I have not established what uses this configuration in
+the Linux build. Earlier revisions said the two Linux builds differed only in campaign tag and
+infrastructure. That was wrong: I had not looked for this. *(static, public)*
 
 **Campaign 2 began earlier than I reported.** It first reached my sensors on 2026-11-26, not 2026-11-28:
-a Docker API request from `211.167.32.172`, in the same network as the 2026-11-28 source, whose command
+a Docker API request from `211.167.32.172`, in the same network as the 2026-11-28 source (both AS134823, inside one /19 allocation), whose command
 fetched a loader from `123872.xyz` under the same path segment. That loader had two download tiers: the
 R2 bucket first, then the `123872.xyz` delivery URL listed in the indicators. It had no raw-address tier
 and no beacon. The loader captured two days later, `stg6.sh`, added `149.104.111.71` as a first tier and
 the `/d2` beacon. So the three-tier chain with telemetry was built up over those two days. The earlier
 loader sets no campaign tag; I assign it to campaign 2 by its infrastructure (same domain, same bucket,
-same download ID, same source network), not by a tag. *(sensor)*
+same download ID, same source ASN), not by a tag. *(sensor)* I was not the only one to record this wave:
+[URLhaus lists the same loader URL](https://urlhaus.abuse.ch/url/4076788/), added on 2026-11-26 by another reporter and tagged as a Docker API
+honeypot capture. *(public)*
 
 **A live Docker deployment, `dk812`.** Since 2026-12-11 the address `149.104.111.81` has been sending
 Docker API requests to one of my sensors every few hours. Each creates a privileged container, mounts the
@@ -124,10 +164,13 @@ TDGate or td-agent", delivered to Windows servers after exploitation of CVE-2026
 stage fetched from `149.104.111.81`. HarfangLab (11 December) lists the same address as a TdAgent download
 location, and also lists `149.104.111.71` as a download location, which is the campaign-2 loader and
 beacon host in this report. So campaign 2, the `dk812` Docker deployment and the Windows campaign share
-hosts in one /24. That is an infrastructure link, and it is the only kind I am offering. Arctic Wolf's
-build uses the same TLS library version as the builds I hold (`rustls` 0.23.44). I have not analysed the
-Windows build, and I could not confirm from the published pages whether it carries the same token and
-path segment. *(public)*
+hosts in one /24. That is an infrastructure link, and it is the only kind I am offering. I have not analysed the Windows build. Arctic Wolf's published indicators show it is the same kit: the
+same TLS library version (`rustls` 0.23.44), the gate token `ChangeMe_GateToken_9f3K` (which they call a
+"likely placeholder"), the path segment `Q1fc8a9OCb7AsC6f` on its gate paths, the `td-enc-v1` marker,
+tunnel port 50031, and run-time overrides through `TD_` environment variables. Revisions 6 and 7 said I
+could not confirm the token and path segment from the published pages. I had not read the page's
+indicator tables then; I have now. Blackpoint Cyber's report on the same exploitation wave describes the
+Windows build the same way. *(public)*
 
 **Campaign 3: a raw-address server, and files served from other people's machines.** A third build of the
 same kit version exists: the same compiler commit, the same 29 library versions, and both of my published
@@ -146,7 +189,9 @@ I do not know this deployment's campaign tag: it is set by a loader I do not hav
 infrastructure overlap between `38.76.169.180` and any other deployment. It was being served during the
 same weeks as campaign 2. **Same kit; operator not established.**
 
-I found no public record of this build when I matched it, and I am not publishing its hash for now.
+I found this build in no public malware feed when I matched it. I am not publishing its hash for now,
+because that would tell whoever deployed it that this build has been found. The indicators above and the
+YARA rules identify it without the hash.
 
 ---
 
@@ -157,8 +202,8 @@ window (07:33–10:58 UTC), firing directory-traversal and shell-injection probe
 ports. One chain completed: a small shell stager was fetched, which pulled the td-agent implant from a
 domain-fronted CDN.
 
-**Campaign 2 (`dadian2026`, 2026-11-28):** a new loader was captured on the sensor and recognised by the
-reused path-secret; the new x86-64 implant was retrieved from the campaign's live infrastructure for
+**Campaign 2 (`dadian2026`, from 2026-11-26):** a new loader was captured on the sensor on 2026-11-26 and a
+fuller one on 2026-11-28, both recognised as td-agent by the path segment; the new x86-64 implant was retrieved from the campaign's live infrastructure for
 comparison against the first build. Samples were only ever run inside an isolated lab; see
 *Method and limits* for exactly what was run and what contact was made with the operator's servers.
 
@@ -167,7 +212,7 @@ comparison against the first build. Samples were only ever run inside an isolate
 ## Delivery chain
 
 A deliberately disposable, **two-tier** delivery architecture (sprayer → stager → tokenised binary pull),
-consistent across both campaigns:
+consistent across campaigns 1 and 2:
 
 ```
   web-RCE sprayer
@@ -211,7 +256,7 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
   `chacha20poly1305` + `curve25519`.
 - **Architecture coverage:** the loader offers five builds — `arm64`, `armv7`, `armv6`, `x86`, `x86-64` —
   chosen by the loader, which passes it in the `?a=<arch>` download parameter. The characterization in this writeup is of the
-  **x86-64** build (confirmed across both campaigns); the other four are offered by the same delivery URLs but
+  **x86-64** build (confirmed in campaigns 1 and 2); the other four are offered by the same delivery URLs but
   were not individually analyzed.
 - **Launch:** requires the **`--bypass`** flag to enter bot mode; without it the process exits immediately.
   A **`--nosb`** flag (and `TD_NOSB` env) disables the sandbox screen.
@@ -261,12 +306,11 @@ only operator-rented boxes in the chain are the raw-IP stager/CDN VPSes.
 - **The WebSocket gate is a token in the URL query.** It is carried in the **WebSocket-upgrade URL
   query string**: `GET /<path-secret>/wsGate?token=<token>&id=<botid>&enc=<0|1>`. An absent or wrong token is
   rejected with a WebSocket close code **1008 ("bad token")**; a correct token proceeds. **The kit default
-  `ChangeMe_GateToken_9f3K` is accepted** on the live `dadian2026` C2 (the operator never changed it). *(probe)*
+  `ChangeMe_GateToken_9f3K` is accepted** on the live `dadian2026` C2 (nobody had overridden it). *(probe)*
 
-- **Correlation IOC:** the URL **path-secret is reused** across the delivery CDN and the C2 WebSocket
-  endpoints, and **across campaigns and infrastructure** (`Q1fc8a9OCb7AsC6f` in both `0day-lib` and
-  `dadian2026`). It links delivery to C2 and links these two campaigns to each other. Whether it is set per
-  operator or is a kit default is not known.
+- **Correlation IOC:** the URL **path segment is the same** across the delivery CDN and the C2 WebSocket endpoints, and **across campaigns and infrastructure** (`Q1fc8a9OCb7AsC6f` in both `0day-lib` and
+  `dadian2026`). It links delivery to C2 within a deployment. It does not link deployments to one operator: it is compiled
+  into every build seen, and whether it is a kit default or one party's choice is not known.
 
 ### Capabilities
 
@@ -368,8 +412,8 @@ Behavioural, not vendor attribution. Two concrete indicators:
 
 ## Independent corroboration
 
-On 2026-11-20, three days before I first published, **DFIR_Radar** posted a summary of a report by
-**Huntback** (huntback.io) that documents the same implant from a very
+On 2026-11-20, three days before I first published, **Huntback** published
+[a report](https://huntback.io/blog/dadian1000-mass-exploitation-quota-honeypot-filter) that documents the same implant from a very
 different vantage point: an **exposed operator working directory** (`130.94.37.220`) that laid the whole
 operation bare. I did not know of it when I published, and earlier revisions of this report wrongly said
 it came after mine. Their findings corroborate the core of this writeup — the Rust implant, the `--bypass` launch
@@ -378,7 +422,7 @@ and extend it well past what a single honeypot sensor can see.
 
 This is **genuinely independent**, not the same telemetry seen twice: my sensors never observed
 `130.94.37.220` or the second operator's `147.182.248.124` at all (my capture came from a separate web-RCE
-sprayer, `202.160.70.69`). The following are credited to **Huntback's** reporting, as summarised by DFIR_Radar, not mine:
+sprayer, `202.160.70.69`). The following are Huntback's findings, not mine:
 
 - **The "factory."** ~85 exploit kits and **443,706 queued targets**, fed by 65 Shodan and 12 FOFA queries,
   mostly abusing **no-authentication management interfaces** — Node-RED, go2rtc, Flowise, Langflow, Ray,
@@ -386,7 +430,7 @@ sprayer, `202.160.70.69`). The following are credited to **Huntback's** reportin
   CVEs as they publish. A tracked "hit" is not a live host: of thousands of hits, a much smaller number
   fetched a stager and fewer still registered.
 - **More campaign tags.** `TD_PROJ` values `dadian1000` and `quanliang2026` — alongside the `0day-lib` and
-  `dadian2026` seen in my own telemetry. **Four** known campaign tags across the two reports, reinforcing the
+  `dadian2026` seen in my own telemetry. With `dk812`, **five** known campaign tags across the two reports, reinforcing the
   per-deployment-tag kit model documented above.
 - **Honeypot-pool evasion (`fire_gated.sh`).** The operator fires a 150-host sample, waits ~150 s, and asks
   the panel how many registered — writing off low-conversion pools as "honeypot farms." Worth noting for
@@ -397,7 +441,7 @@ sprayer, `202.160.70.69`). The following are credited to **Huntback's** reportin
   config, because a second intruder may be in it.
 - **More stager variants.** PHP and Windows stagers in addition to the five ELF architectures; the Windows
   stager drops the implant as `%TEMP%\svchost.exe`.
-- **Additional host artifacts to hunt** (reported by Huntback, via DFIR_Radar; *not all present in the sample I analyzed*,
+- **Additional host artifacts to hunt** (reported by Huntback; *not all present in the sample I analyzed*,
   so treat as variant/stager-dependent): `/var/tmp/.td-agent`, `/var/tmp/.tda`, `/var/tmp/.sx`,
   `/tmp/.cache_*`.
 
@@ -407,11 +451,13 @@ build of what they call TdAgent, delivered after exploitation of CVE-2026-142748
 (2026-12-09, updated 2026-12-11) and
 [HarfangLab](https://harfanglab.io/insidethelab/nemesiis-widespread-exploitation-within-24-hours-of-disclosure/)
 (2026-12-11). What I take from them, and how it connects to my own records, is in the 2026-12-14 update.
-I read both from the published pages; I did not read Arctic Wolf's indicator appendix, and I hold no copy
-of the Windows build.
+I read them from the published pages, and I hold no copy
+of the Windows build. [Blackpoint Cyber](https://blackpointcyber.com/blog/nemesiis-exploitation-attempts-and-asp-net-machine-key-target/) reports the same Windows build from its own cases.
+In revision 8 I read Arctic Wolf's page in full, including its indicator tables.
 
-**Reference:** [DFIR_Radar's summary](https://x.com/DFIR_Radar/status/2123748862976549277) of Huntback's
-report. I have read the summary, not the Huntback report itself, and have not verified its figures.
+**Reference:** [Huntback's report](https://huntback.io/blog/dadian1000-mass-exploitation-quota-honeypot-filter) (2026-11-20). Until revision 8 I had read only
+[DFIR_Radar's summary](https://x.com/DFIR_Radar/status/2123748862976549277) of it. I read the report itself
+on 2026-12-14 and checked each item above against it. I have not verified its figures independently.
 
 ---
 
@@ -456,8 +502,8 @@ Rules are in [`detection/td-agent.yar`](detection/td-agent.yar).
 
 | Rule | What it matches | Status |
 | :--- | :--- | :--- |
-| `td_agent_rust_rat` | The Linux implant (ELF), by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches the x86-64 implants from both campaigns and not the stager or loader scripts |
-| `td_agent_path_secret` | The reused URL path-secret, in any file | Hunt rule. Matches both implants, the stager and the loader, and also any log or document containing the string |
+| `td_agent_rust_rat` | The Linux implant (ELF), by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches three x86-64 builds (campaigns 1 and 2 and the raw-address build) and not the stager or loader scripts |
+| `td_agent_path_secret` | The URL path segment, in any file | Hunt rule. Matches all three implant builds, the stager and the loader, and also any log or document containing the string |
 
 The first rule covers Linux builds only. Third-party reporting mentions Windows and PHP stagers, which I
 have not seen and do not cover.
@@ -475,13 +521,17 @@ Rules are in [`detection/td-enc-v1.rules`](detection/td-enc-v1.rules).
 | 4200005 | The loader's cleartext telemetry beacon |
 | 4200004 | A WebSocket upgrade carrying the kit's default gate token (visible only without TLS, or with TLS inspection) |
 | 4200006 | An implant download carrying the path-secret (same visibility limit) |
-| 4200001, 4200002 | Hunt rules for the protocol's opening markers |
+| 4200001, 4200002 | Hunt rules for the protocol's opening markers, `ENCSTART1` and `ENCOK1` (tightened in rule revision 5 from the shorter `ENCSTART`/`ENCOK`; bare `ENCOK` is a different, mid-session opcode) |
+| 4200014, 4200015 | The `dk812` R2 bucket, as a TLS server name and as an HTTP host (the second needs TLS inspection) |
+| 4200016 | HTTP requests to the `dk812` stage host `149.104.111.81` |
+| 4200017, 4200018 | TLS connections to the campaign-3 server `38.76.169.180` on ports 50030 and 50031 |
 
 Revision 3 corrected the order of the buffer keyword in the three older HTTP rules, which previously loaded
 with a warning each, and added the DNS, TLS and raw-IP rules. The earlier claim that the path-secret rule
 fires on the delivery legs was wrong: those downloads were HTTPS.
 
-All 12 rules load in Suricata 7.0.3 with no errors or warnings. Seen to fire in the lab:
+All 17 rules load in Suricata 7.0.3 with no errors or warnings. The five added in rule revision 5
+(4200014 to 4200018) are written from indicators and have not been seen to fire. Seen to fire in the lab:
 
 - **4200013** (the `td-gate.local` server name) on all 25 control connections in a 10-minute implant run.
 - **4200008**, **4200010** and **4200012** (the campaign-2 domain lookup, its TLS server name, and the storage
@@ -535,7 +585,7 @@ VirusTotal first received the campaign-1 implant on 2026-11-07, eight days befor
 two engines flagging it on 2026-11-17 used the label `Backdoor.Linux.TdTunnel`. All four samples are on
 MalwareBazaar.
 
-### Campaign 2 — `dadian2026` (live when last checked, 2026-11-28)
+### Campaign 2 — `dadian2026` (domain suspended 2026-12-04; other hosts last seen up 2026-12-10)
 
 | Type | Value |
 | :--- | :--- |
@@ -543,6 +593,7 @@ MalwareBazaar.
 | Loader SHA-256 | `df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352` |
 | Reached my sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
 | Earlier wave | Docker API request from `211.167.32.172`, 2026-11-26, fetching a two-tier loader from `123872.xyz` (R2 bucket, then the delivery URL below) |
+| Earlier-wave loader URL | `https://123872.xyz/Q1fc8a9OCb7AsC6f/dl/dbee0f0c-61d0-429d-97fc-93fb1c2b8970` (also listed on URLhaus by another reporter) |
 | Earlier-wave loader SHA-256 | `fa2e2b3da9694d3b1c2656b4a37ce5de50a187e0c94773fabf40eec54f0a7011` |
 | Loader URL | `http://149.104.111.71/stg6.sh` |
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
@@ -552,6 +603,7 @@ MalwareBazaar.
 | R2 fallback | `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/agent-linux[-<arch>]` |
 | Gate (URL query) | `?token=ChangeMe_GateToken_9f3K&id=<botid>&enc=<0\|1>` |
 | Campaign ID | `TD_PROJ=dadian2026` |
+| Build options found only in this build | bootstrap URL `https://pub-9f713b44098e49fc88246a955a24dd58.r2.dev/bootstrap.txt`; mining-pool relay to `gulf.moneroocean.stream:443` through a local listener on `127.0.0.1:18445` |
 
 ### `dk812` — Docker deployment (attempts continuing on 2026-12-13)
 
@@ -592,8 +644,8 @@ MalwareBazaar.
 | Path segment (delivery + C2 WS; compiled into every build seen; kit default or one operator's choice unknown) | `Q1fc8a9OCb7AsC6f` |
 | Gate token (kit default) | `ChangeMe_GateToken_9f3K` |
 | Builder placeholder | `@@TDHOST@@` |
-| Tunnel port | 50031 in the campaign-1 and campaign-3 builds (I did not re-check the campaign-2 build) |
-| Build path | a macOS home directory, `/Users/<name>/.cargo/registry/`, in every x86-64 build; the account name is not printed here |
+| Tunnel port | 50031 in all three builds I hold; Arctic Wolf reports the same port in the Windows build |
+| Build path | `/Users/hackma/.cargo/registry/` in all three x86-64 builds I hold (the account name was first published by Huntback, and also by Blackpoint Cyber) |
 | Host artifacts | `/tmp/.td-agent.lock`, `/tmp/.td-singleton`, `/tmp/.dsync_rs.cache`, `.td-www`, `ag_dbg.log` |
 | Protocol markers | `td-enc-v1`, `ENCSTART1`, `ENCOK1` |
 | Build | `rustc 1.97.1`; `rustls-0.23.44` + `oxitls-rustcrypto-provider`; `chacha20poly1305` + `curve25519` |
@@ -605,9 +657,11 @@ MalwareBazaar.
 Earlier revisions described this work as "static analysis only". That was not accurate. This is what was
 done:
 
-- **Sensor capture.** Both campaigns were recorded by my honeypot sensors, which also fetched the files the
+- **Sensor capture.** Campaigns 1 and 2 and the `dk812` requests were recorded by my honeypot sensors, which also fetched the files the
   attackers pointed them at.
-- **Static analysis.** Strings, disassembly and decompilation of the x86-64 builds from both campaigns. The
+- **Static analysis.** Strings, disassembly and decompilation of the x86-64 builds from campaigns 1 and 2. The raw-address build was compared by strings,
+  library versions and rule matching only, and the campaign-2 build's configuration was re-read the same
+  way on 2026-12-14. The
   other four architectures were offered by the same delivery URLs and were not analysed.
 - **Lab run (2026-11-23).** The campaign-1 implant was run for about 20 seconds in an isolated virtual
   machine whose only network was a simulated internet. It never reached a real server. The simulator
@@ -628,7 +682,8 @@ done:
   `38.76.169.180` myself; I asked Shodan to rescan it.
 - **`dk812` (2026-12-11 to 2026-12-14).** My sensor's fetcher retrieved the loader script once. I later
   requested the implant URL once and received Cloudflare's warning page.
-- **Vendor reports (2026-12-14).** Read from the published pages.
+- **Vendor reports (2026-12-14).** Read from the published pages: Huntback, Arctic Wolf, HarfangLab and
+  Blackpoint Cyber.
 
 Limits a reader should keep in mind:
 
@@ -637,20 +692,19 @@ Limits a reader should keep in mind:
 - The TLS fingerprint was captured on one lab OS (Ubuntu 24.04). The implant is statically linked, so it
   should not vary by host, but I have only tested the x86-64 builds.
 - The longest lab run was 10 minutes, with no server for the implant to register against.
-- Infrastructure status for campaigns 1 and 2 was last checked on 2026-11-28.
+- I last checked campaign 1 and 2 infrastructure myself on 2026-11-28. Later statements about campaign 2
+  come from registry data and public scans, read on 2026-12-14.
 - For campaign 3, the tag and the server's state are unknown, and I do not know whether the hosts serving
   the file run the implant or only hold a copy.
-- I do not hold the `dk812` implant or the Windows build. Whether the Windows build carries the same token
-  and path segment is unconfirmed by me.
-- The third-party findings under *Independent corroboration* are cited from a single post. I hold no
-  archived copy and have not verified its figures.
+- I do not hold the `dk812` implant or the Windows build. What I say about the Windows build comes from the vendors' published indicators.
+- The third-party findings under *Independent corroboration* are cited from the published reports. I hold
+  no archived copies and have not verified their figures.
 
 ---
 
 ## Status
 
-td-agent is a **reusable kit**. Campaign 1 (`0day-lib`) infrastructure is dead; campaign 2 (`dadian2026`)
-was live when last checked on 2026-11-28; the `dk812` Docker deployment was still sending requests on
+td-agent is a **reusable kit**. Campaign 1 (`0day-lib`) infrastructure is dead; campaign 2 (`dadian2026`) was live on 2026-11-28 and its domain has since been suspended by the registry; the `dk812` Docker deployment was still sending requests on
 2026-12-13, though its payload bucket is now blocked; campaign 3's server has not been checked. The host-,
 binary-, and protocol-level fingerprints (the compiled-in path segment, the `@@TDHOST@@` placeholder, the
 `ChangeMe_GateToken_9f3K` default and the `td-enc-v1` markers) identify the kit, not an operator, and are
@@ -658,6 +712,26 @@ expected to recur under further campaign names and fresh infrastructure.
 
 ## Revision history
 
+- **Revision 8 (2026-12-14).** Changes after an outside review, which found that revision 6's correction
+  had not been carried through.
+  - *Corrected:* the 2026-11-28 update and the protocol section still said the path segment links the two
+    campaigns; both are rewritten. "Both campaigns" in the rule table is now three builds. Campaign 2's
+    date is 2026-11-26 wherever it is given as a first sighting. Revisions 6 and 7 said I could not confirm
+    the Windows build's token and path segment; I had not read the vendor's indicator tables, and they list both.
+  - *Corrected:* the two Linux builds were said to differ only in tag and infrastructure. The campaign-2
+    build also carries a bootstrap URL, a relay slot and a mining-pool relay configuration, which the
+    Windows build shares. "Not a miner payload" in the summary is reworded to match.
+  - *Widened:* the builder path, the tunnel port, the compiler commit and the library versions are now
+    confirmed in all three builds.
+  - *Rules:* the YARA hunt rule's description no longer says the path segment survives an infrastructure
+    rotation or links campaigns. Suricata rule file revision 5: the two handshake hunt rules now match
+    `ENCSTART1`/`ENCOK1`, and five rules were added for the `dk812` bucket and host and the campaign-3
+    server (17 rules in all).
+  - *Added:* the builder account name in the build paths, which two vendors had already published; the
+    2026-11-26 loader URL, which is listed on URLhaus.
+  - *Changed:* Huntback's report is now cited from the original, which I read and checked against. A table
+    lists every deployment and says which reached my sensors. Campaign 2's status is given as of the last
+    check. The reason for withholding one hash is stated. The source network is named.
 - **Revision 7 (2026-12-14).** Added the SHA-256 hashes of the two loader scripts described in revision 6.
 - **Revision 6 (2026-12-14).**
   - *Corrected:* the gate token and the path segment were offered as what ties the campaigns together.

@@ -1,11 +1,16 @@
 /*
  * td-agent / TD framework — Rust Linux RAT (td-enc-v1).
- * Campaigns: "0day-lib" (2026-11-15), "dadian2026" (2026-11-28).
+ * Campaigns: "0day-lib" (2026-11-15), "dadian2026" (2026-11-26), "dk812" (2026-12-11),
+ * campaign 3 (first seen in public scan data 2026-11-17).
  * Static detection for the Linux implant ELF. Other platforms reported by third parties are
  * not covered. Defensive threat-intel; no offensive use.
  *
  * Validated 2026-12-05: both rules compile cleanly. td_agent_rust_rat matches the x86-64
  * implants from both campaigns and does not match the stager or loader scripts.
+ * Re-validated 2026-12-14: both rules match the campaign-2 and campaign-3 builds (real
+ * bytes, all 11 strings + path rule on each). False-positive test: 0 hits on a Linux
+ * distribution's /usr/bin (1,499 ELFs incl. 8 Go binaries), /usr/lib (recursive), and
+ * 5 builds of an unrelated Rust malware family (mutant-v4).
  *
  * Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
  */
@@ -36,16 +41,20 @@ rule td_agent_rust_rat
 }
 
 /*
- * HUNT RULE. The URL path-secret is compiled into both implant builds and appears in the
- * stager, the loader and the delivery URLs. It links delivery infrastructure to C2 and
- * survived an infrastructure rotation (seen in both 0day-lib and dadian2026). Whether it is
- * set per operator or is a kit default is not known. This rule has no file-type gate: it also
- * matches the scripts, logs containing the string, and this repository's own files.
+ * HUNT RULE. The URL path-secret is a hardcoded kit constant (not a build-time placeholder)
+ * compiled into every known build from this kit version. It appears in the implant binary,
+ * the stager, the loader and the delivery URLs. It is present in all observed campaigns
+ * (0day-lib, dadian2026, campaign 3). Whether it is a kit default that all users inherit, or
+ * a value set once in the kit source by an operator, is not known. (The gate token, by
+ * contrast, is a known kit default.) Overridable at runtime via TD_WSPATH / TD_WSGATE
+ * env vars; the deployed value may differ from what is in the binary. This rule has no
+ * file-type gate: it also matches the scripts, logs containing the string, and this
+ * repository's own files.
  */
 rule td_agent_path_secret
 {
     meta:
-        description = "td-agent reused URL path-secret (delivery + C2 WS), survives infra rotation; hunt rule"
+        description = "td-agent URL path-secret (kit constant or unknown origin); hunt rule"
         reference   = "https://github.com/its-pickle-rickk/td-agent"
         malware     = "td-agent"
         tlp         = "CLEAR"

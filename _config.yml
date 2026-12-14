@@ -5,7 +5,7 @@
 description: >-
   Threat-intelligence writeup of td-agent (the "TD" Rust Linux RAT, not the Fluentd package)
   and its td-enc-v1 control protocol: characterization, YARA + Suricata detection, and IOCs
-  across two campaigns (0day-lib, dadian2026).
+  across the deployments seen so far (0day-lib, dadian2026, dk812 and a raw-address build).
 
 twitter:
   card: summary_large_image

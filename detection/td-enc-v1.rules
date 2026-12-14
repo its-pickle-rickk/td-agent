@@ -1,4 +1,4 @@
-# td-agent / td-enc-v1 — Suricata rules (revision 4, 2026-12-05).
+# td-agent / td-enc-v1 — Suricata rules (revision 5, 2026-12-14).
 #
 # SCOPE: on the deployment I observed, td-agent's control channel is standard TLS 1.3
 # behind Cloudflare, so nothing inside the protocol is visible on the wire. These rules
@@ -30,6 +30,11 @@
 # not been seen to fire.
 # The published ClientHello capture will not trigger alerts: it holds bare handshake frames
 # without the TCP setup, which Suricata needs before it parses TLS.
+#
+# Revision 5 (2026-12-14): tightened ENCSTART/ENCOK hunt rules to ENCSTART1/ENCOK1 (the
+# trailing "1" is part of the handshake marker per code analysis; bare "ENCOK" is a
+# different mid-session opcode). Added sids 4200014-4200018 for dk812 R2 bucket,
+# 149.104.111.81 delivery host, and campaign-3 C2 38.76.169.180:50030/:50031.
 
 # --- The implant's control channel: TLS server name (any destination, any port) ---
 # New in revision 4, from a lab capture of both builds.
@@ -86,10 +91,39 @@ alert http any any -> any any (msg:"td-agent tokenised implant pull (reused path
     classtype:trojan-activity; sid:4200006; rev:2;)
 
 # --- HUNT RULES: protocol markers (plaintext tunnel mode / no-TLS deployments only) ---
-alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART)"; \
-    flow:established,to_server; content:"ENCSTART"; depth:16; \
-    classtype:trojan-activity; sid:4200001; rev:1;)
+# Rev 2: tightened from "ENCSTART"/"ENCOK" to "ENCSTART1"/"ENCOK1". The trailing "1" is
+# part of the td-enc-v1 handshake marker (writeup §"Control protocol", confirmed in binary
+# strings at offsets 0x21e5e/0x21e67). Bare "ENCOK" is a separate mid-session opcode at a
+# different offset (0x21de2). Never seen in cleartext on the wire (all lab runs were
+# TLS-wrapped); basis is code analysis only.
+alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake (ENCSTART1)"; \
+    flow:established,to_server; content:"ENCSTART1"; depth:16; \
+    classtype:trojan-activity; sid:4200001; rev:2;)
 
-alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK)"; \
-    flow:established,to_client; content:"ENCOK"; depth:16; \
-    classtype:trojan-activity; sid:4200002; rev:1;)
+alert tcp any any -> any any (msg:"td-agent td-enc-v1 handshake ack (ENCOK1)"; \
+    flow:established,to_client; content:"ENCOK1"; depth:16; \
+    classtype:trojan-activity; sid:4200002; rev:2;)
+
+# --- dk812 deployment: R2 bucket (new in revision 5) ---
+alert tls any any -> any any (msg:"td-agent dk812 R2 bucket TLS server name"; \
+    tls.sni; content:"pub-9156483da38d45109355f96a7ae12cc1.r2.dev"; nocase; \
+    classtype:trojan-activity; sid:4200014; rev:1;)
+
+alert http any any -> any any (msg:"td-agent dk812 R2 bucket HTTP host (TLS inspection)"; \
+    flow:established,to_server; http.host; \
+    content:"pub-9156483da38d45109355f96a7ae12cc1.r2.dev"; \
+    classtype:trojan-activity; sid:4200015; rev:1;)
+
+# --- dk812 delivery host 149.104.111.81 (Docker API exploitation) ---
+alert http any any -> any any (msg:"td-agent dk812 delivery host (149.104.111.81)"; \
+    flow:established,to_server; http.host; content:"149.104.111.81"; \
+    classtype:trojan-activity; sid:4200016; rev:1;)
+
+# --- Campaign 3: C2 38.76.169.180 on ports 50030/50031 ---
+alert tls any any -> 38.76.169.180 50030 (msg:"td-agent campaign-3 C2 (38.76.169.180:50030)"; \
+    flow:established,to_server; \
+    classtype:trojan-activity; sid:4200017; rev:1;)
+
+alert tls any any -> 38.76.169.180 50031 (msg:"td-agent campaign-3 tunnel (38.76.169.180:50031)"; \
+    flow:established,to_server; \
+    classtype:trojan-activity; sid:4200018; rev:1;)
