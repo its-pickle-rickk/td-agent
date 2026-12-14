@@ -204,7 +204,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
     <h1>td<span class="slash">-</span>agent</h1>
     <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 6 (2026-12-14)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 7 (2026-12-14)</p>
     <div class="abstract prose">
       <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice: on 2026-11-15, and again on entirely new infrastructure from 2026-11-26. Both times it came from the same
       kit, with the same builder placeholder, the same unchanged default access token and a different campaign
@@ -494,6 +494,8 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dt>Reached my sensor from</dt>
       <dd>211.167.49.80 &middot; Docker API container-create &middot; 2026-11-28 16:07 UTC</dd>
       <dd>211.167.32.172 &middot; Docker API, earlier wave with a two-tier loader &middot; 2026-11-26</dd>
+      <dt>Earlier-wave loader SHA-256</dt>
+      <dd><span class="hash"><span id="h6">fa2e2b3da9694d3b1c2656b4a37ce5de50a187e0c94773fabf40eec54f0a7011</span> <button class="cp" data-copy="h6">copy</button></span></dd>
       <dt>Control server</dt>
       <dd>123872.xyz:443 &middot; WebSocket path <code class="inl">/Q1fc8a9OCb7AsC6f/wsGate</code></dd>
       <dt>Delivery</dt>
@@ -530,6 +532,8 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd>149.104.111.81 &middot; Docker API requests from 2026-12-11</dd>
       <dt>Loader</dt>
       <dd>https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/sh-v1.txt</dd>
+      <dt>Loader SHA-256</dt>
+      <dd><span class="hash"><span id="h5">2f96b26c5f516412c5ce7793747ed0ac258d66aa76ac9f6bed44cb99fe32eece</span> <button class="cp" data-copy="h5">copy</button></span></dd>
       <dt>Implant URLs (now blocked by Cloudflare)</dt>
       <dd>https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/agent-linux[-&lt;arch&gt;] &middot; fallback agent-linux-stable</dd>
       <dt>Campaign tag</dt>
@@ -598,6 +602,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <li>I do not hold the dk812 implant or the Windows build.</li>
       <li>Third-party findings are cited, not verified.</li>
     </ul>
+    <p class="note"><strong>Revision 7 (2026-12-14).</strong> Added the SHA-256 hashes of the two loader scripts described in revision 6.</p>
     <p class="note"><strong>Revision 6 (2026-12-14).</strong> Corrected: the gate token and the path string were offered as what ties the campaigns together; the token is a kit default and the path string may be one, and neither identifies an operator. Campaign 2 first reached my sensors on 2026-11-26, not 2026-11-28. Added: the dk812 Docker deployment, two vendor reports of a Windows campaign that shares hosts with campaign 2, a third build found in public scan data, and new indicators.</p>
     <p class="note"><strong>Revision 5 (2026-12-07).</strong> Corrected the order of events: the Huntback report, summarised by DFIR_Radar on 2026-11-20, came three days before my first publication, not after it as earlier revisions said. The third-party findings are now credited to Huntback.</p>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Lab results. Added the TLS handshake indicators

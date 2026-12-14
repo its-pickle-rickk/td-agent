@@ -5,7 +5,7 @@ from honeypot capture, static analysis and a contained lab run. Description and 
 
 *First published 2026-11-23. Updated 2026-11-28 with a second campaign (`dadian2026`). Revision 4
 (2026-12-05) adds lab results: a TLS fingerprint, the full command set and the relay mode; see
-[Revision history](#revision-history). Revision 6 (2026-12-14) adds a third deployment, a live Docker
+[Revision history](#revision-history). Revision 6 (2026-12-14, with two loader hashes added in revision 7) adds a third deployment, a live Docker
 campaign and a correction to what links the campaigns.*
 
 > **Not Fluentd.** `td-agent` is also the long-standing package and service name of Treasure Data's Fluentd
@@ -543,6 +543,7 @@ MalwareBazaar.
 | Loader SHA-256 | `df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352` |
 | Reached my sensor | Docker API container-create request from `211.167.49.80`, 2026-11-28 16:07 UTC |
 | Earlier wave | Docker API request from `211.167.32.172`, 2026-11-26, fetching a two-tier loader from `123872.xyz` (R2 bucket, then the delivery URL below) |
+| Earlier-wave loader SHA-256 | `fa2e2b3da9694d3b1c2656b4a37ce5de50a187e0c94773fabf40eec54f0a7011` |
 | Loader URL | `http://149.104.111.71/stg6.sh` |
 | Control C2 | `123872.xyz:443` (TLS 1.3, Cloudflare-fronted; WS `/Q1fc8a9OCb7AsC6f/wsGate`) |
 | Primary CDN (raw IP) | `http://149.104.111.71/srv/agent-linux` (x86-64) and `…/srv/agent-linux-{arm64,armv7,armv6,x86}` |
@@ -558,6 +559,7 @@ MalwareBazaar.
 | :--- | :--- |
 | Source and stage host | `149.104.111.81` (Docker API requests from 2026-12-11; also named in the Arctic Wolf and HarfangLab reports) |
 | Loader | `https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/sh-v1.txt`, piped to `sh` |
+| Loader SHA-256 | `2f96b26c5f516412c5ce7793747ed0ac258d66aa76ac9f6bed44cb99fe32eece` |
 | Implant URLs | `https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/agent-linux[-<arch>]`, fallback `agent-linux-stable` (Cloudflare now serves a warning page) |
 | Campaign ID | `TD_PROJ=dk812`, set on the command line |
 
@@ -656,6 +658,7 @@ expected to recur under further campaign names and fresh infrastructure.
 
 ## Revision history
 
+- **Revision 7 (2026-12-14).** Added the SHA-256 hashes of the two loader scripts described in revision 6.
 - **Revision 6 (2026-12-14).**
   - *Corrected:* the gate token and the path segment were offered as what ties the campaigns together.
     The token is a kit default and the path segment may be one; neither identifies an operator. Campaign 2
