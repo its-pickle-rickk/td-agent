@@ -204,10 +204,9 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
     <h1>td<span class="slash">-</span>agent</h1>
     <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 5 (2026-12-07)</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 6 (2026-12-14)</p>
     <div class="abstract prose">
-      <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice:
-      on 2026-11-15, and again on entirely new infrastructure on 2026-11-28. Both times it came from the same
+      <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice: on 2026-11-15, and again on entirely new infrastructure from 2026-11-26. Both times it came from the same
       kit, with the same builder placeholder, the same unchanged default access token and a different campaign
       tag.</p>
       <p>Its control channel is standard TLS 1.3 to a WebSocket endpoint, behind Cloudflare in the campaign I
@@ -215,9 +214,12 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       write-up of it when I first published, but one existed: Huntback had reported the same kit three days
       earlier, from an exposed operator directory. Nor was I the first to see the file: VirusTotal received
       it eight days before my capture.</p>
+      <p>Revision 6 adds a third build found in public scan data, a live Docker deployment under a new
+      campaign tag, and a correction: the strings the builds share identify the kit, not an operator.</p>
     </div>
     <div class="facts">
       <span class="fact"><b>2</b> campaigns captured</span>
+      <span class="fact"><b>dk812</b> live in December</span>
       <span class="fact"><span class="s">2/74</span> VT on 2026-11-17</span>
       <span class="fact">Rust &middot; static ELF &middot; 5 architectures</span>
       <span class="fact">TLS 1.3 &middot; SNI <b>td-gate.local</b></span>
@@ -241,14 +243,14 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <span class="kick">00 &middot; Capture</span>
     <h2>What I saw</h2>
     <div class="prose">
-      <p>Two campaigns, thirteen days apart, with nothing shared between them except the kit itself.
+      <p>Two campaigns, eleven days apart, with nothing shared between them except the kit itself.
       <span class="ev s">sensor</span></p>
     </div>
     <div class="tw">
       <table>
         <thead><tr><th></th><th>Campaign 1 &middot; <span class="mono">0day-lib</span></th><th>Campaign 2 &middot; <span class="mono">dadian2026</span></th></tr></thead>
         <tbody>
-          <tr><td class="m">When</td><td>2026-11-15, 07:33&ndash;10:58 UTC</td><td>2026-11-28, 16:07 UTC</td></tr>
+          <tr><td class="m">When</td><td>2026-11-15, 07:33&ndash;10:58 UTC</td><td>First seen 2026-11-26; main capture 2026-11-28, 16:07 UTC</td></tr>
           <tr><td class="m">Source</td><td><code class="inl">202.160.70.69</code></td><td><code class="inl">211.167.49.80</code></td></tr>
           <tr><td class="m">Way in</td><td>Apache path-traversal requests (the CVE-2021-41773 family) carrying a shell command</td><td>A container-create request to an exposed Docker API</td></tr>
           <tr><td class="m">First stage</td><td>A shell stager from a rented server</td><td>A shell loader from a raw IP address</td></tr>
@@ -262,8 +264,8 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       comment. What actually reached my sensors was a 2021 Apache bug.</p>
       <p>The second campaign was recognised on sight because one string survived the move to new
       infrastructure: a path component used in both the download address and the C2 endpoint. The same string
-      is compiled into both implant builds. It ties these two campaigns together, though I cannot tell
-      whether it identifies this operator or is a kit default nobody changed.</p>
+      is compiled into both implant builds. It identifies the kit. I cannot tell whether it also identifies this operator or is a kit default
+      nobody changed, and I no longer offer it as a link between the two (see the December update).</p>
     </div>
     <div class="call ok">
       <p class="h">How to read this report</p>
@@ -273,6 +275,50 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       internet. <span class="ev p">probe</span> means seen when I connected to the operator&rsquo;s live
       server from a disposable host. <span class="ev c">code</span> means read from the binary and its
       strings, and not exercised by me.</p>
+    </div>
+  </section>
+
+  <!-- DECEMBER UPDATE -->
+  <section>
+    <span class="kick">Update &middot; 2026-12-14</span>
+    <h2>A third build, a live Docker campaign, and a correction</h2>
+    <div class="prose">
+      <p><strong>What links the campaigns, corrected.</strong> Earlier revisions described campaign 2 as the
+      same operation returning on new infrastructure, and leaned on two shared strings to say so. That was
+      more than the evidence carried. The builds differ only in values a deployer sets at build time. The
+      gate token is a default compiled into the kit, and the path string is compiled in the same way; both
+      can be overridden at run time. Neither shows that two deployments have the same operator. What can
+      link deployments is infrastructure. <span class="ev c">code</span></p>
+      <p><strong>Campaign 2 began on 2026-11-26.</strong> A Docker API request from
+      <code class="inl">211.167.32.172</code>, in the same network as the later source, fetched a loader from
+      <code class="inl">123872.xyz</code> with two download tiers: the R2 bucket, then the domain. Two days later the
+      loader had gained a raw-address tier on <code class="inl">149.104.111.71</code> and a beacon. The earlier loader
+      sets no campaign tag; I assign it to campaign 2 by its infrastructure. <span class="ev s">sensor</span></p>
+      <p><strong>A live Docker deployment, <code class="inl">dk812</code>.</strong> Since 2026-12-11 the address
+      <code class="inl">149.104.111.81</code> has sent Docker API requests to one of my sensors every few hours. Each
+      runs a script from a Cloudflare R2 bucket with <code class="inl">TD_PROJ=dk812</code> set. The script downloads
+      <code class="inl">agent-linux</code> from the same bucket, drops it as <code class="inl">.td-agent</code>, starts it with
+      <code class="inl">--bypass</code> and adds a cron watchdog. I do not hold the implant: Cloudflare now serves a
+      warning page in place of the bucket, so the identification rests on the tag and the loader.
+      <span class="ev s">sensor</span></p>
+      <p><strong>The same hosts appear in two vendor reports.</strong>
+      <a href="https://arcticwolf.com/resources/blog/nemesiis-cve-2026-142748-unauthenticated-remote-code-execution-in-asp-net-on-net-framework-exploited/">Arctic Wolf Labs</a>
+      describes a Windows Rust backdoor it calls TdAgent, &ldquo;also reported by other researchers as TDGate
+      or td-agent&rdquo;, fetched from <code class="inl">149.104.111.81</code> after exploitation of CVE-2026-142748.
+      <a href="https://harfanglab.io/insidethelab/nemesiis-widespread-exploitation-within-24-hours-of-disclosure/">HarfangLab</a>
+      lists that address and also <code class="inl">149.104.111.71</code>, the campaign-2 loader host. So campaign 2,
+      the <code class="inl">dk812</code> deployment and the Windows campaign share hosts in one /24. I have not analysed
+      the Windows build and could not confirm from the published pages whether it carries the same token
+      and path string.</p>
+      <p><strong>Campaign 3.</strong> A third build of the same kit version exists; both of my published
+      YARA rules match it unchanged. Its server is <code class="inl">38.76.169.180</code> on port 50030, with tunnel
+      port 50031 and no domain or CDN. <span class="ev c">code</span> I did not capture it on a sensor.
+      Public scan data shows the same 1,632,016-byte file served over bare HTTP on high ports from 14
+      addresses between 2026-11-17 and 2026-12-13, most of them shared-hosting servers that appear to be
+      compromised. I downloaded it from two of them and am not listing them, because they look like
+      victims. I found no infrastructure overlap between this server and any other deployment, and I do
+      not know its campaign tag. Same kit; operator not established. I am not publishing its hash for
+      now.</p>
     </div>
   </section>
 
@@ -377,7 +423,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <ul class="list">
       <li><strong>The developer&rsquo;s working language is Chinese.</strong> The implant&rsquo;s internal status, error and log messages are in Chinese. That describes whoever wrote the kit, not necessarily whoever runs it. <span class="ev c">code</span></li>
       <li><strong>The campaign tags read as pinyin.</strong> <code class="inl">dadian</code> matches 打点, security slang for gaining an initial foothold, and a third-party tag <code class="inl">quanliang</code> matches 全量, &ldquo;full volume&rdquo;. This is my reading of the tags, not something the samples state.</li>
-      <li><strong>It is a kit.</strong> A builder placeholder left in the binary, a default token nobody changed, and a campaign field that has carried two values across two sets of infrastructure. An unchanged default tells me the operator was careless or did not need to care. It does not tell me the author runs the campaigns.</li>
+      <li><strong>It is a kit.</strong> A builder placeholder left in the binary, a default token nobody changed, and a campaign field that has carried three values on my sensors. An unchanged default tells me the operator was careless or did not need to care. It does not tell me the author runs the campaigns.</li>
     </ul>
     <div class="call ok">
       <p class="h">Independent reporting</p>
@@ -447,6 +493,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd><span class="hash"><span id="h2">df92029c29d2b5a3c56e8379deabfaaaabb578f49ff18d5435d893c20a5a7352</span> <button class="cp" data-copy="h2">copy</button></span></dd>
       <dt>Reached my sensor from</dt>
       <dd>211.167.49.80 &middot; Docker API container-create &middot; 2026-11-28 16:07 UTC</dd>
+      <dd>211.167.32.172 &middot; Docker API, earlier wave with a two-tier loader &middot; 2026-11-26</dd>
       <dt>Control server</dt>
       <dd>123872.xyz:443 &middot; WebSocket path <code class="inl">/Q1fc8a9OCb7AsC6f/wsGate</code></dd>
       <dt>Delivery</dt>
@@ -477,12 +524,36 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd>TD_PROJ=0day-lib</dd>
     </dl>
 
+    <h3>dk812 &middot; Docker deployment <span class="when">attempts continuing on 2026-12-13</span></h3>
+    <dl class="ioc">
+      <dt>Source and stage host</dt>
+      <dd>149.104.111.81 &middot; Docker API requests from 2026-12-11</dd>
+      <dt>Loader</dt>
+      <dd>https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/sh-v1.txt</dd>
+      <dt>Implant URLs (now blocked by Cloudflare)</dt>
+      <dd>https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/agent-linux[-&lt;arch&gt;] &middot; fallback agent-linux-stable</dd>
+      <dt>Campaign tag</dt>
+      <dd>TD_PROJ=dk812</dd>
+    </dl>
+
+    <h3>Campaign 3 &middot; raw-address server <span class="when">state unknown</span></h3>
+    <dl class="ioc">
+      <dt>Control server and tunnel port</dt>
+      <dd>38.76.169.180:50030 &middot; 38.76.169.180:50031 &middot; not contacted</dd>
+      <dt>Implant</dt>
+      <dd>x86-64, 1,632,016 bytes &middot; hash not published for now</dd>
+      <dt>Delivery</dt>
+      <dd>bare HTTP from third-party hosts on high ports &middot; addresses withheld</dd>
+    </dl>
+
     <h3>Across campaigns</h3>
     <dl class="ioc">
-      <dt>Reused path string (delivery and C2)</dt>
+      <dt>Path string (delivery and C2; in every build seen; kit default or operator&rsquo;s choice unknown)</dt>
       <dd>Q1fc8a9OCb7AsC6f</dd>
       <dt>Kit defaults</dt>
       <dd>ChangeMe_GateToken_9f3K &middot; @@TDHOST@@</dd>
+      <dt>Tunnel port</dt>
+      <dd>50031 in the campaign-1 and campaign-3 builds</dd>
       <dt>Host artifacts</dt>
       <dd>/tmp/.td-agent.lock &middot; /tmp/.dsync_rs.cache &middot; <code class="inl">.td-agent</code> &middot; from strings only: <code class="inl">.td-singleton</code>, <code class="inl">.td-www</code>, <code class="inl">ag_dbg.log</code></dd>
       <dt>TLS handshake</dt>
@@ -517,14 +588,17 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <li><strong>Static analysis</strong> of the x86-64 builds from both campaigns.</li>
       <li><strong>Lab runs (2026-11-23 and 2026-12-05).</strong> Both builds were run in an isolated VM whose only network was a simulated internet, for up to 10 minutes, with packet capture. They never reached a real server and never completed the protocol handshake.</li>
       <li><strong>Contact with live infrastructure (2026-11-28).</strong> From a disposable host I downloaded the new build, connected to the control endpoint, tested the default access token and sent the protocol&rsquo;s opening message. The server closed the connection there and I went no further.</li>
+      <li><strong>Campaign 3 and dk812 (December).</strong> Campaign 3 was identified from public scan data. From a VPN address I requested the file from four of the hosts serving it; two refused and two returned it, identical. I did not contact its control server myself; I asked Shodan to rescan it. For dk812, my sensor&rsquo;s fetcher retrieved the loader once, and I requested the implant URL once and received Cloudflare&rsquo;s warning page.</li>
     </ul>
     <ul class="list">
       <li>Everything about what the implant does after registering comes from code, not observation.</li>
       <li>How the protocol&rsquo;s encryption is keyed is not determined.</li>
       <li>The relay-node mode and everything after registration were read from code, not run.</li>
-      <li>Infrastructure status was last checked on 2026-11-28.</li>
+      <li>Infrastructure status for campaigns 1 and 2 was last checked on 2026-11-28. Campaign 3&rsquo;s tag and server state are unknown.</li>
+      <li>I do not hold the dk812 implant or the Windows build.</li>
       <li>Third-party findings are cited, not verified.</li>
     </ul>
+    <p class="note"><strong>Revision 6 (2026-12-14).</strong> Corrected: the gate token and the path string were offered as what ties the campaigns together; the token is a kit default and the path string may be one, and neither identifies an operator. Campaign 2 first reached my sensors on 2026-11-26, not 2026-11-28. Added: the dk812 Docker deployment, two vendor reports of a Windows campaign that shares hosts with campaign 2, a third build found in public scan data, and new indicators.</p>
     <p class="note"><strong>Revision 5 (2026-12-07).</strong> Corrected the order of events: the Huntback report, summarised by DFIR_Radar on 2026-11-20, came three days before my first publication, not after it as earlier revisions said. The third-party findings are now credited to Huntback.</p>
     <p class="note"><strong>Revision 4 (2026-12-05).</strong> Lab results. Added the TLS handshake indicators
     with a published capture and a new rule, the full command set and the relay-node mode. Corrected two
