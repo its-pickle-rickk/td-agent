@@ -18,14 +18,14 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="2400">
 <meta property="og:image:height" content="1260">
-<meta property="og:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
+<meta property="og:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, Linux + Windows.">
 <meta property="article:published_time" content="2026-11-23">
 <meta property="article:modified_time" content="2026-12-07">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="td-agent: a Rust Linux RAT that hides in plain TLS">
 <meta name="twitter:description" content="Honeypot analysis of td-agent, a Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3. Three deployments on my sensors, what I observed and what I could not confirm, with YARA and Suricata rules.">
 <meta name="twitter:image" content="https://its-pickle-rickk.github.io/td-agent/card.png?v=3">
-<meta name="twitter:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, two campaigns.">
+<meta name="twitter:image:alt" content="Card reading: Honeypot threat intelligence. td-agent. A Rust Linux RAT that hides in plain TLS. td-enc-v1 protocol, YARA + Suricata, Linux + Windows.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
@@ -204,7 +204,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
     <p class="eyebrow">Remote-access implant &middot; Malware analysis</p>
     <h1>td<span class="slash">-</span>agent</h1>
     <p class="lede">A Rust remote-access kit for Linux whose control channel is ordinary TLS 1.3, delivered from disposable infrastructure and rebuilt for each campaign.</p>
-    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 8 (2026-12-14) &middot; all dates and times UTC</p>
+    <p class="byline"><a rel="me" href="https://infosec.exchange/@its_pickle_rickk">@its_pickle_rickk</a> &middot; Phoenix A honeypot project &middot; first published 2026-11-23 &middot; revision 9 (2026-12-14) &middot; all dates and times UTC</p>
     <div class="abstract prose">
       <p>td-agent is a remote-access implant for Linux written in Rust. My honeypot sensors captured it twice: on 2026-11-15, and again on entirely new infrastructure from 2026-11-26. Both times it came from the same
       kit, with the same builder placeholder, the same unchanged default access token and a different campaign
@@ -307,7 +307,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       or td-agent&rdquo;, fetched from <code class="inl">149.104.111.81</code> after exploitation of CVE-2026-142748.
       <a href="https://harfanglab.io/insidethelab/nemesiis-widespread-exploitation-within-24-hours-of-disclosure/">HarfangLab</a>
       lists that address and also <code class="inl">149.104.111.71</code>, the campaign-2 loader host. So campaign 2,
-      the <code class="inl">dk812</code> deployment and the Windows campaign share hosts in one /24. I have not analysed the Windows build. Arctic Wolf&rsquo;s published indicators show it is the same kit: the same default token, which they call a likely placeholder, the same path string, the same protocol marker and tunnel port 50031. Revisions 6 and 7 said I could not confirm that; I had not read the page&rsquo;s indicator tables then.</p>
+      the <code class="inl">dk812</code> deployment and the Windows campaign share hosts in one /24. The Windows build is the same kit. I have now read the file myself: it carries the same builder path, compiler commit, library versions, token, path string, protocol marker and tunnel port as the Linux builds, and its compiled-in server is <code class="inl">888317.xyz</code>. Arctic Wolf&rsquo;s published indicators say the same: the same default token, which they call a likely placeholder, the same path string, the same protocol marker and tunnel port 50031. Revisions 6 and 7 said I could not confirm that; I had not read the page&rsquo;s indicator tables then.</p>
       <p><strong>Campaign 3.</strong> A third build of the same kit version exists; both of my published
       YARA rules match it unchanged. Its server is <code class="inl">38.76.169.180</code> on port 50030, with tunnel
       port 50031 and no domain or CDN. <span class="ev c">code</span> I did not capture it on a sensor.
@@ -317,8 +317,8 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       victims. I found no infrastructure overlap between this server and any other deployment, and I do
       not know its campaign tag. Same kit; operator not established. I found the build in no public malware feed, and I am not publishing its hash for now, because that would tell whoever deployed it that the build has been found.</p>
       <p><strong>Which deployments reached my sensors.</strong> Three did: campaign 1 (<code class="inl">0day-lib</code>, 2026-11-15), campaign 2 (<code class="inl">dadian2026</code>, from 2026-11-26) and <code class="inl">dk812</code> (from 2026-12-11, loader only). Campaign 3 is numbered in the order I found it and never reached a sensor. The Windows campaign and Huntback&rsquo;s operation are known to me from vendor reports only.</p>
-      <p><strong>One build carries a mining-pool relay.</strong> The campaign-2 build has build-time options the other two lack: a bootstrap URL on its R2 bucket, an empty relay slot, and a mining-pool relay naming <code class="inl">gulf.moneroocean.stream:443</code> and a local listener on <code class="inl">127.0.0.1:18445</code>. Arctic Wolf reports the same pool host and listener port in the Windows build. That is consistent with one party configuring both and is not proof of it. I have not seen any build mine or relay pool traffic. Earlier revisions said the two Linux builds differed only in tag and infrastructure; I had not looked for this. <span class="ev c">code</span></p>
-      <p><strong>One builder.</strong> All three x86-64 builds I hold carry build paths from the same macOS account, <code class="inl">/Users/hackma/</code>. The name is already published: Huntback (2026-11-20) reports an operator directory under that user and the same name compiled into the implant, and Blackpoint Cyber reports it in the Windows build. That points to one builder. It does not show that one party deploys every build. <span class="ev c">code</span></p>
+      <p><strong>One build carries a mining-pool relay.</strong> The campaign-2 build has build-time options the other two lack: a bootstrap URL on its R2 bucket, an empty relay slot, and a mining-pool relay naming <code class="inl">gulf.moneroocean.stream:443</code> and a local listener on <code class="inl">127.0.0.1:18445</code>. Arctic Wolf reports the same pool host and listener port in the Windows build, and I found both there myself. The command that runs a delivered program in memory is in the Windows build only. That is consistent with one party configuring both and is not proof of it. I have not seen any build mine or relay pool traffic. Earlier revisions said the two Linux builds differed only in tag and infrastructure; I had not looked for this. <span class="ev c">code</span></p>
+      <p><strong>One builder.</strong> All four builds I hold, three Linux and one Windows, carry build paths from the same macOS account, <code class="inl">/Users/hackma/</code>. The name is already published: Huntback (2026-11-20) reports an operator directory under that user and the same name compiled into the implant, and Blackpoint Cyber reports it in the Windows build. That points to one builder. It does not show that one party deploys every build. <span class="ev c">code</span></p>
     </div>
   </section>
 
@@ -460,7 +460,7 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <table>
         <thead><tr><th>File</th><th>What it covers</th><th>Tested</th></tr></thead>
         <tbody>
-          <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The Linux implant, by protocol markers, kit defaults and file names; plus a hunt rule for the path string</td><td>Compiles cleanly; matches three x86-64 builds (campaigns 1 and 2 and the raw-address build) and not the loader scripts</td></tr>
+          <tr><td class="m"><a href="detection/td-agent.yar">td-agent.yar</a></td><td>The implant, as a Linux ELF or a Windows PE, by protocol markers, kit defaults and file names; plus a hunt rule for the path string</td><td>Compiles cleanly; matches all four builds I hold (three Linux, one Windows) and not the loader scripts. No false positives in 1,499 Linux programs and 8,032 Windows-format files, though that Windows set held no native Rust programs</td></tr>
           <tr><td class="m"><a href="detection/td-enc-v1.rules">td-enc-v1.rules</a></td><td>The implant&rsquo;s <code class="inl">td-gate.local</code> server name; DNS lookups and TLS server names for the campaign domains and storage bucket; the cleartext implant download and loader beacon; hunt rules for the protocol markers</td><td>All 17 rules load in Suricata 7.0.3 without warnings. Five were added in rule revision 5 for the dk812 bucket and host and the campaign-3 server, from indicators only. Five have been seen to fire in the lab: the <code class="inl">td-gate.local</code> rule on every control connection, and the campaign-2 domain, server-name, storage-bucket and raw-IP download rules when the loader was run. The rest have not</td></tr>
         </tbody>
       </table>
@@ -549,6 +549,18 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dd>bare HTTP from third-party hosts on high ports &middot; addresses withheld</dd>
     </dl>
 
+        <h3>Windows build <span class="when">read statically; not seen on my sensors</span></h3>
+    <dl class="ioc">
+      <dt>SHA-256 (as published by Arctic Wolf and HarfangLab)</dt>
+      <dd><span class="hash"><span id="h7">241e5259ce7f12e1b92d8cd6c60496ddd027bbb089955830415a561a1bb1119f</span> <button class="cp" data-copy="h7">copy</button></span></dd>
+      <dt>Control server and tunnel port</dt>
+      <dd>888317.xyz:443 &middot; 50031</dd>
+      <dt>Bootstrap URL</dt>
+      <dd>https://td-pool-01.f1push-eino.workers.dev/pool</dd>
+      <dt>Host artifacts</dt>
+      <dd>mutex Global\TdAgentSingleInstance &middot; scheduled task WinNetCacheSvc</dd>
+    </dl>
+
     <h3>Across campaigns</h3>
     <dl class="ioc">
       <dt>Path string (delivery and C2; in every build seen; kit default or operator&rsquo;s choice unknown)</dt>
@@ -556,9 +568,9 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <dt>Kit defaults</dt>
       <dd>ChangeMe_GateToken_9f3K &middot; @@TDHOST@@</dd>
       <dt>Tunnel port</dt>
-      <dd>50031 in all three builds I hold &middot; also reported in the Windows build</dd>
+      <dd>50031 in all four builds I hold</dd>
       <dt>Build path</dt>
-      <dd>/Users/hackma/.cargo/registry/ &middot; in all three x86-64 builds I hold</dd>
+      <dd>/Users/hackma/.cargo/registry/ &middot; in all four builds I hold</dd>
       <dt>Host artifacts</dt>
       <dd>/tmp/.td-agent.lock &middot; /tmp/.dsync_rs.cache &middot; <code class="inl">.td-agent</code> &middot; from strings only: <code class="inl">.td-singleton</code>, <code class="inl">.td-www</code>, <code class="inl">ag_dbg.log</code></dd>
       <dt>TLS handshake</dt>
@@ -600,9 +612,10 @@ h3 .when{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--mute
       <li>How the protocol&rsquo;s encryption is keyed is not determined.</li>
       <li>The relay-node mode and everything after registration were read from code, not run.</li>
       <li>I last checked campaign 1 and 2 infrastructure myself on 2026-11-28; later statements about campaign 2 come from registry data and public scans read on 2026-12-14. Campaign 3&rsquo;s tag and server state are unknown.</li>
-      <li>I do not hold the dk812 implant or the Windows build.</li>
+      <li>I do not hold the dk812 implant. The Windows build was downloaded from MalwareBazaar by its published hash, read statically and never run.</li>
       <li>Third-party findings are cited, not verified.</li>
     </ul>
+    <p class="note"><strong>Revision 9 (2026-12-14).</strong> I obtained and read the Windows build, so revision 8&rsquo;s statements that I had not analysed it and held no copy are replaced by what the file shows: the same kit and builder account, cross-compiled on a Mac. The main YARA rule now accepts Windows files and matches all four builds. Added Windows indicators; the social card no longer says &ldquo;two campaigns&rdquo;. Corrected: the revision 8 rule header said all three Linux builds match all 11 strings; the campaign-2 build matches 10 of 11.</p>
     <p class="note"><strong>Revision 8 (2026-12-14).</strong> After an outside review found that revision 6&rsquo;s correction had not been carried through. Removed the remaining statements that the path string links the two campaigns; &ldquo;both campaigns&rdquo; in the rule table is now three builds; campaign 2&rsquo;s status is dated from registry data and public scans. Corrected: revisions 6 and 7 said I could not confirm the Windows build&rsquo;s token and path string, but the vendor&rsquo;s indicator tables list both. Huntback&rsquo;s report is now cited from the original. Also corrected: the campaign-2 build carries a mining-pool relay configuration that earlier revisions missed. Rule files updated (17 Suricata rules).</p>
     <p class="note"><strong>Revision 7 (2026-12-14).</strong> Added the SHA-256 hashes of the two loader scripts described in revision 6.</p>
     <p class="note"><strong>Revision 6 (2026-12-14).</strong> Corrected: the gate token and the path string were offered as what ties the campaigns together; the token is a kit default and the path string may be one, and neither identifies an operator. Campaign 2 first reached my sensors on 2026-11-26, not 2026-11-28. Added: the dk812 Docker deployment, two vendor reports of a Windows campaign that shares hosts with campaign 2, a third build found in public scan data, and new indicators.</p>

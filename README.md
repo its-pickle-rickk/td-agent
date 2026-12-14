@@ -7,7 +7,7 @@ from honeypot capture, static analysis and a contained lab run. Description and 
 (2026-12-05) adds lab results: a TLS fingerprint, the full command set and the relay mode; see
 [Revision history](#revision-history). Revision 6 (2026-12-14, with two loader hashes added in revision 7) adds a third deployment, a live Docker
 campaign and a correction to what links the campaigns. Revision 8 carries that correction through the rest
-of the report. All dates and times are UTC.*
+of the report. Revision 9 adds my own reading of the Windows build. All dates and times are UTC.*
 
 > **Not Fluentd.** `td-agent` is also the long-standing package and service name of Treasure Data's Fluentd
 > log collector (renamed `fluent-package` in v5, with `td-agent` kept as a service alias). A `td-agent`
@@ -100,10 +100,10 @@ reached my sensors. "Campaign 3" is numbered in the order I found it; it never r
 | Campaign 3 (raw-address build) | unknown | 2026-11-17, in public scan data | scan data, file | no |
 | Campaign 2 | `dadian2026` | 2026-11-26 | sensor, file, lab, probe | yes |
 | `dk812` | `dk812` | 2026-12-11 | sensor, loader only | yes; implant not obtained |
-| Windows campaign | not a `TD_PROJ` tag I can cite | December 2026 | vendor reports | no |
+| Windows campaign | not a `TD_PROJ` tag I can cite | December 2026 | vendor reports; file read statically | no |
 | Huntback's operation | `dadian1000`, `quanliang2026` | 2026-11-17, on their decoy | vendor report | no |
 
-So three deployments reached my sensors, and I hold implants from two of them plus the raw-address build.
+So three deployments reached my sensors, and I hold implants from two of them, plus the raw-address build and the Windows build.
 
 **What links the campaigns, corrected.** Earlier revisions described campaign 2 as the same operation
 returning on new infrastructure, and leaned on two shared strings to say so. That was more than the
@@ -115,21 +115,24 @@ tell whether it is a kit default or one operator's choice. So neither string sho
 have the same operator. What can link deployments is infrastructure, and the paragraphs below say where that exists and where it
 does not. *(static)*
 
-One more thing bears on this. All three x86-64 builds I hold (campaign 1, campaign 2 and the raw-address build) carry build paths from
-the same macOS account, `/Users/hackma/`. That name is already published: Huntback
+One more thing bears on this. All four builds I hold (campaign 1, campaign 2, the raw-address build and the Windows build) carry build
+paths from the same macOS account, `/Users/hackma/`. That name is already published: Huntback
 (2026-11-20) reports that the operator directory it found sat under a macOS user `hackma` and that the same
 name is compiled into the implant, and Blackpoint Cyber reports it in the Windows build. Huntback's
-operator directory was on a server whose implant used the campaign-1 host `cdn.876553.xyz`. So all three were compiled under the account name of one known operator, with the same compiler commit
-and the same 29 library versions. That points to one
+operator directory was on a server whose implant used the campaign-1 host `cdn.876553.xyz`. So all four were compiled under the account name of one known operator, with the same compiler commit
+and the same 29 library versions. In the Windows build the cargo paths are macOS paths while the standard
+library paths use Windows separators, so it was cross-compiled on a Mac for Windows. That points to one
 builder. It does not show that one party deploys every build: a builder can compile for other people.
 *(static, public)*
 
 **One build carries a mining-pool relay.** Re-reading the campaign-2 build for this revision turned up
 build-time configuration that the campaign-1 and raw-address builds do not have: a bootstrap URL on the
 campaign's R2 bucket, an empty relay slot, and a mining-pool relay, naming the pool host
-`gulf.moneroocean.stream:443` and a local listener on `127.0.0.1:18445`. Arctic Wolf reports the same pool
-host and the same local listener port in the Windows build, where the implant relays pool traffic for a
-miner that is delivered separately. So campaign 2 and the Windows campaign share a build option as well as
+`gulf.moneroocean.stream:443` and a local listener on `127.0.0.1:18445`. Arctic Wolf reports the same pool host and the same local listener port in the Windows build, where the
+implant relays pool traffic for a miner that is delivered separately, and I found both in that build
+myself. A `poolGate` path on the control server is in the campaign-2 Linux build and the Windows build and
+in no other. The command that runs a delivered program in memory, `MEMRUN`, is in the Windows build only;
+no Linux build has it. So campaign 2 and the Windows campaign share a build option as well as
 hosts in one /24. That is consistent with one party configuring both, and it is not proof of it. I have
 not seen any build mine or relay pool traffic, and I have not established what uses this configuration in
 the Linux build. Earlier revisions said the two Linux builds differed only in campaign tag and
@@ -164,7 +167,12 @@ TDGate or td-agent", delivered to Windows servers after exploitation of CVE-2026
 stage fetched from `149.104.111.81`. HarfangLab (11 December) lists the same address as a TdAgent download
 location, and also lists `149.104.111.71` as a download location, which is the campaign-2 loader and
 beacon host in this report. So campaign 2, the `dk812` Docker deployment and the Windows campaign share
-hosts in one /24. That is an infrastructure link, and it is the only kind I am offering. I have not analysed the Windows build. Arctic Wolf's published indicators show it is the same kit: the
+hosts in one /24. That is an infrastructure link, and it is the only kind I am offering. The Windows build is the same kit. I have now read it myself (revision 9): the file Arctic Wolf published
+by hash carries the same builder path, compiler commit, 29 library versions, gate token, path segment,
+`td-enc-v1` marker, server name `td-gate.local` and tunnel port 50031 as the Linux builds. Its compiled-in
+server is `888317.xyz` on port 443, with a Cloudflare Workers bootstrap URL. `149.104.111.81` is not
+compiled into it, so the link to that address is at delivery, as the vendors report it. Arctic Wolf's
+published indicators say the same: the
 same TLS library version (`rustls` 0.23.44), the gate token `ChangeMe_GateToken_9f3K` (which they call a
 "likely placeholder"), the path segment `Q1fc8a9OCb7AsC6f` on its gate paths, the `td-enc-v1` marker,
 tunnel port 50031, and run-time overrides through `TD_` environment variables. Revisions 6 and 7 said I
@@ -451,8 +459,7 @@ build of what they call TdAgent, delivered after exploitation of CVE-2026-142748
 (2026-12-09, updated 2026-12-11) and
 [HarfangLab](https://harfanglab.io/insidethelab/nemesiis-widespread-exploitation-within-24-hours-of-disclosure/)
 (2026-12-11). What I take from them, and how it connects to my own records, is in the 2026-12-14 update.
-I read them from the published pages, and I hold no copy
-of the Windows build. [Blackpoint Cyber](https://blackpointcyber.com/blog/nemesiis-exploitation-attempts-and-asp-net-machine-key-target/) reports the same Windows build from its own cases.
+I read them from the published pages. In revision 9 I also read the Windows build itself. [Blackpoint Cyber](https://blackpointcyber.com/blog/nemesiis-exploitation-attempts-and-asp-net-machine-key-target/) reports the same Windows build from its own cases.
 In revision 8 I read Arctic Wolf's page in full, including its indicator tables.
 
 **Reference:** [Huntback's report](https://huntback.io/blog/dadian1000-mass-exploitation-quota-honeypot-filter) (2026-11-20). Until revision 8 I had read only
@@ -502,11 +509,16 @@ Rules are in [`detection/td-agent.yar`](detection/td-agent.yar).
 
 | Rule | What it matches | Status |
 | :--- | :--- | :--- |
-| `td_agent_rust_rat` | The Linux implant (ELF), by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches three x86-64 builds (campaigns 1 and 2 and the raw-address build) and not the stager or loader scripts |
-| `td_agent_path_secret` | The URL path segment, in any file | Hunt rule. Matches all three implant builds, the stager and the loader, and also any log or document containing the string |
+| `td_agent_rust_rat` | The implant, as a Linux ELF or a Windows PE, by protocol markers, kit defaults, configuration names and on-host file names | Compiles cleanly; matches all four builds I hold (three Linux x86-64, one Windows) and not the stager or loader scripts. Two builds match on 10 of the 11 strings: the Windows build uses a mutex in place of the lock file, and the campaign-2 build lacks `TD_WSGATE` |
+| `td_agent_path_secret` | The URL path segment, in any file | Hunt rule. Matches all four implant builds, the stager and the loader, and also any log or document containing the string |
 
-The first rule covers Linux builds only. Third-party reporting mentions Windows and PHP stagers, which I
-have not seen and do not cover.
+Until revision 9 the first rule covered Linux builds only. It now accepts Windows PE files as well. It
+does not cover the PHP version or the stagers that third-party reporting mentions, which I have not seen.
+
+False-positive testing: no hits on 1,499 Linux programs from one distribution, its library directory, five
+builds of an unrelated Rust malware family, and 8,032 Windows-format files. That last set is a weak test:
+it was .NET assemblies and installer stubs and held no native Rust programs, which are the files most
+likely to resemble this one.
 
 ### Suricata
 
@@ -625,6 +637,17 @@ MalwareBazaar.
 | Delivery | bare HTTP from third-party hosts on high ports; addresses withheld |
 | Campaign ID | unknown |
 
+### Windows build (read statically; not seen on my sensors)
+
+| Type | Value |
+| :--- | :--- |
+| SHA-256 | `241e5259ce7f12e1b92d8cd6c60496ddd027bbb089955830415a561a1bb1119f` (as published by Arctic Wolf and HarfangLab) |
+| Control server | `888317.xyz:443`; tunnel port 50031 |
+| Bootstrap URL | `https://td-pool-01.f1push-eino.workers.dev/pool` |
+| Pool relay | `gulf.moneroocean.stream:443` through a local listener on `127.0.0.1:18445` |
+| Host artifacts | mutex `Global\TdAgentSingleInstance`; scheduled task `WinNetCacheSvc`; a `Run` key under HKCU |
+| Build stamp | `2026.12.10-bootpool-v7-memrun` |
+
 ### Campaign 1 — `0day-lib` (infrastructure dead since 2026-11-23)
 
 | Type | Value |
@@ -644,8 +667,8 @@ MalwareBazaar.
 | Path segment (delivery + C2 WS; compiled into every build seen; kit default or one operator's choice unknown) | `Q1fc8a9OCb7AsC6f` |
 | Gate token (kit default) | `ChangeMe_GateToken_9f3K` |
 | Builder placeholder | `@@TDHOST@@` |
-| Tunnel port | 50031 in all three builds I hold; Arctic Wolf reports the same port in the Windows build |
-| Build path | `/Users/hackma/.cargo/registry/` in all three x86-64 builds I hold (the account name was first published by Huntback, and also by Blackpoint Cyber) |
+| Tunnel port | 50031 in all four builds I hold |
+| Build path | `/Users/hackma/.cargo/registry/` in all four builds I hold (the account name was first published by Huntback, and also by Blackpoint Cyber) |
 | Host artifacts | `/tmp/.td-agent.lock`, `/tmp/.td-singleton`, `/tmp/.dsync_rs.cache`, `.td-www`, `ag_dbg.log` |
 | Protocol markers | `td-enc-v1`, `ENCSTART1`, `ENCOK1` |
 | Build | `rustc 1.97.1`; `rustls-0.23.44` + `oxitls-rustcrypto-provider`; `chacha20poly1305` + `curve25519` |
@@ -682,6 +705,9 @@ done:
   `38.76.169.180` myself; I asked Shodan to rescan it.
 - **`dk812` (2026-12-11 to 2026-12-14).** My sensor's fetcher retrieved the loader script once. I later
   requested the implant URL once and received Cloudflare's warning page.
+- **Windows build (2026-12-14).** Downloaded from MalwareBazaar by the hash Arctic Wolf published, with no
+  contact with any operator host. Read statically: strings, configuration values, library versions and a
+  capability scanner. It was not run.
 - **Vendor reports (2026-12-14).** Read from the published pages: Huntback, Arctic Wolf, HarfangLab and
   Blackpoint Cyber.
 
@@ -696,7 +722,8 @@ Limits a reader should keep in mind:
   come from registry data and public scans, read on 2026-12-14.
 - For campaign 3, the tag and the server's state are unknown, and I do not know whether the hosts serving
   the file run the implant or only hold a copy.
-- I do not hold the `dk812` implant or the Windows build. What I say about the Windows build comes from the vendors' published indicators.
+- I do not hold the `dk812` implant. The Windows build was read statically and never run, so what its
+  commands do is taken from names and messages in the file and from the vendors' reports.
 - The third-party findings under *Independent corroboration* are cited from the published reports. I hold
   no archived copies and have not verified their figures.
 
@@ -712,6 +739,13 @@ expected to recur under further campaign names and fresh infrastructure.
 
 ## Revision history
 
+- **Revision 9 (2026-12-14).** I obtained and read the Windows build, so two statements in revision 8 ("I
+  have not analysed the Windows build", "I hold no copy") are replaced by what the file shows: the same kit
+  and the same builder account, cross-compiled on a Mac; the pool relay confirmed, and the in-memory
+  execution command found in the Windows build only. The main YARA rule now accepts Windows PE files and
+  matches all four builds. Added Windows indicators. The social card no longer says "two campaigns".
+  Corrected: the revision 8 rule header said all three Linux builds match all 11 strings; the campaign-2
+  build matches 10 of 11.
 - **Revision 8 (2026-12-14).** Changes after an outside review, which found that revision 6's correction
   had not been carried through.
   - *Corrected:* the 2026-11-28 update and the protocol section still said the path segment links the two

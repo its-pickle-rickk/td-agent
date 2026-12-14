@@ -1,23 +1,26 @@
 /*
- * td-agent / TD framework — Rust Linux RAT (td-enc-v1).
+ * td-agent / TD framework — Rust RAT (td-enc-v1), Linux ELF and Windows PE.
  * Campaigns: "0day-lib" (2026-11-15), "dadian2026" (2026-11-26), "dk812" (2026-12-11),
- * campaign 3 (first seen in public scan data 2026-11-17).
- * Static detection for the Linux implant ELF. Other platforms reported by third parties are
- * not covered. Defensive threat-intel; no offensive use.
+ * campaign 3 (first seen in public scan data 2026-11-17), Windows build (2026-12-10).
+ * Defensive threat-intel; no offensive use.
  *
  * Validated 2026-12-05: both rules compile cleanly. td_agent_rust_rat matches the x86-64
  * implants from both campaigns and does not match the stager or loader scripts.
- * Re-validated 2026-12-14: both rules match the campaign-2 and campaign-3 builds (real
- * bytes, all 11 strings + path rule on each). False-positive test: 0 hits on a Linux
- * distribution's /usr/bin (1,499 ELFs incl. 8 Go binaries), /usr/lib (recursive), and
- * 5 builds of an unrelated Rust malware family (mutant-v4).
+ * Re-validated 2026-12-14: td_agent_rust_rat matches campaigns 1 and 3 (Linux ELF, all
+ * 11 strings), campaign 2 (Linux ELF, 10 of 11; TD_WSGATE absent), and the Windows PE
+ * build (10 of 11; .td-agent.lock absent — uses a mutex). td_agent_path_secret matches
+ * all four builds.
+ * False-positive test: 0 hits on a Linux distribution's /usr/bin (1,499 ELFs incl. 8 Go
+ * binaries), /usr/lib (recursive), 5 builds of an unrelated Rust malware family
+ * (mutant-v4), and 8,032 PE files (Mono assemblies + pip/setuptools stubs on the same host; none is a
+ * native Rust program, so the PE side of this test is weak).
  *
  * Not to be confused with Treasure Data's Fluentd package, which is also called td-agent.
  */
 rule td_agent_rust_rat
 {
     meta:
-        description = "td-agent / TD framework Rust Linux RAT (td-enc-v1)"
+        description = "td-agent / TD framework Rust RAT — Linux ELF or Windows PE (td-enc-v1)"
         reference   = "https://github.com/its-pickle-rickk/td-agent"
         malware     = "td-agent"
         tlp         = "CLEAR"
@@ -33,7 +36,8 @@ rule td_agent_rust_rat
         $a1 = ".td-agent.lock" ascii
         $a2 = ".dsync_rs.cache" ascii
     condition:
-        uint32(0) == 0x464c457f and             // ELF
+        ( uint32(0) == 0x464c457f or            // ELF
+          uint16(0) == 0x5A4D ) and             // PE
         (
             ( $p1 and 2 of ($p2,$p3,$g,$tpl) ) or
             ( 4 of ($t1,$t2,$t3,$a1,$a2) )
